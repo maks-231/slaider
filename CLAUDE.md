@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Local dev environment
+
+Android SDK is installed at `~/Android/Sdk` (platform-tools, `platforms;android-34`, `build-tools;34.0.0`), with `ANDROID_HOME`/`ANDROID_SDK_ROOT`/`PATH` exported from `~/.profile` (also fixes a pre-existing bug there where `JAVA_HOME` pointed at the `java` binary instead of the JDK root — this broke `sdkmanager` and would have broken any other JDK-root-expecting tool). Android Studio is installed via Flatpak (`com.google.AndroidStudio`) for IDE use; launch with `flatpak run com.google.AndroidStudio`. JDK is OpenJDK 21, already present system-wide. Testing target is a physical Android phone over USB (not an emulator) — connect it with USB debugging enabled and verify with `adb devices`.
+
 ## Project status
 
 This repository is **pre-implementation**. No Android project (no Gradle files, no source code) has been scaffolded yet. The only content is a planning document at `plans/PROPOSAL.md`. There are currently no build, lint, or test commands because there is no buildable project.
