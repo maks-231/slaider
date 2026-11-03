@@ -10,7 +10,7 @@ When code is eventually scaffolded here, update this file with the real build/li
 
 ## What this project is
 
-An Android app for **slaider.md**, an IT/electronics retailer in Moldova (CS-Cart-based online store). The app should let users create an account, browse the product catalog, view prices/descriptions, add items to a cart, and complete purchases.
+An Android app for **slaider.md**, an IT/electronics retailer in Moldova (CS-Cart-based online store). The full product vision (in `plans/PROPOSAL.md`) lets users create an account, browse the catalog, and complete real purchases — but that full scope ships in stages, not all at once. See **Delivery phasing** below before writing any code.
 
 Full analysis of the source website and the proposed architecture, tech stack, screen list, and sequencing live in `plans/PROPOSAL.md` — read it before starting any implementation work. Key points from that document:
 
@@ -22,16 +22,25 @@ Full analysis of the source website and the proposed architecture, tech stack, s
 - **Android only, no iOS planned (confirmed decision)** — write plain Kotlin/Jetpack Compose; no need to hedge toward Kotlin Multiplatform.
 - **No existing brand kit (confirmed decision)** — the app's visual design is derived from the current site's style (blue accent, minimal look), not a pre-existing brand guide.
 
-## Open decisions
+## Delivery phasing — read before writing code
 
-All items previously listed in `plans/PROPOSAL.md` §5 are now resolved — see that section for the full rationale behind each decision. Nothing is currently blocking implementation on product-direction grounds.
+Full roadmap: `plans/ROADMAP.md`. **Current priority is Phase 1**, which is deliberately scoped down from the full `plans/PROPOSAL.md` vision. Four phases, each adding one major capability:
+
+- **Phase 1 (current)**: fully offline app, **zero backend/network calls of any kind**. Catalog + product detail run on **hardcoded sample data built into the app** (reuse the same sample products as the Figma prototype: Apacer RAM, Lenovo/HP/Asus laptops, SSD, JBL headphones, Ezviz camera, AOC monitor — including their already-generated images as local app resources). No login/registration screen (guest-only). Cart is fully functional but **local-only** (Room). No wishlist. Checkout UI is complete (delivery/payment selection, summary) but submitting it is a **mock operation** — no network call, just a locally-generated fake order number and a "Заявка принята" success screen. No order history, no personal account. Purpose: an installable APK for internal/manual testing — not a Play Store release, so publication requirements (adaptive icon densities, Data Safety form, store review) don't apply yet. No fixed deadline — paced by readiness, not a date.
+- **Phase 2**: introduces the backend proxy for the first time — scrapes/caches the real catalog from slaider.md and serves it as read-only JSON (see architecture note below). Android switches catalog/product-detail from hardcoded data to this real API (Retrofit + Room cache). Everything else is unchanged: still no accounts, cart still local-only, checkout still mocked (now with real product data in the fake order) , still no wishlist.
+- **Phase 3**: adds real registration/login (the app's own accounts, not CS-Cart logins — see above), personal account, wishlist (introduced here, not Phase 1), cart/wishlist synced to the account, and a *real* checkout that creates an order request on the backend proxy and notifies the store (email/Telegram). Order history becomes real at this point.
+- **Phase 4**: push notifications, installment calculator, Romanian language, product comparison, photo reviews, and — only if separately decided — real online card payment.
+
+**Practical consequence**: Phase 1 has no backend at all — don't build the scraper or any API client in Phase 1. The backend proxy only appears in Phase 2, and even then it's read-only (no auth, no user/cart/order tables) until Phase 3.
+
+The Figma prototype (`plans/PROPOSAL.md` §4, screenshots in `prototypes/`) shows the *full* product vision including login/account/order-history/wishlist screens — that's intentional (it documents where the product is headed), not a sign those screens belong in the Phase 1 app build.
 
 ## Recommended stack (proposed, not yet committed)
 
-- **Backend proxy** (new, required because there's no CS-Cart API): scrapes/caches the site's catalog, serves it as JSON, and owns the app's own user accounts/carts/order-requests. Stack not yet fixed — proposal suggests Node.js/TypeScript or Python + an HTML scraper (Cheerio/BeautifulSoup) + PostgreSQL.
-- **Android**: Kotlin, Jetpack Compose + Material 3, MVVM/Clean Architecture, Retrofit/OkHttp, Room (offline catalog cache), Hilt (DI), Coroutines/Flow, Coil (images).
+- **Backend proxy** (required starting Phase 2, not Phase 1 — see **Delivery phasing** above): scrapes/caches the site's catalog, serves it as JSON; gains user accounts/carts/order-requests in Phase 3. Stack not yet fixed — proposal suggests Node.js/TypeScript or Python + an HTML scraper (Cheerio/BeautifulSoup) + PostgreSQL.
+- **Android**: Kotlin, Jetpack Compose + Material 3, MVVM/Clean Architecture, Retrofit/OkHttp (from Phase 2 on), Room (local cart in Phase 1, offline catalog cache from Phase 2), Hilt (DI), Coroutines/Flow, Coil (images).
 
-See `plans/PROPOSAL.md` §2–4 for full rationale and the proposed MVP screen list.
+See `plans/PROPOSAL.md` §2–4 for full rationale and the proposed screen list, and `plans/ROADMAP.md` for what ships when.
 
 ## Knowledge base
 
