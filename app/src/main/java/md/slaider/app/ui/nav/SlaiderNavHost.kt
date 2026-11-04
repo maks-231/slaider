@@ -68,9 +68,10 @@ fun SlaiderNavHost() {
                 ProductDetailScreen(
                     onBack = { navController.popBackStack() },
                     onProductClick = { productId ->
-                        navController.navigate(Destinations.productDetail(productId)) {
-                            launchSingleTop = true
-                        }
+                        // No launchSingleTop here: it matches by route *pattern*, so
+                        // navigating product -> related product (same pattern, different
+                        // id) would silently no-op instead of pushing the new product.
+                        navController.navigate(Destinations.productDetail(productId))
                     },
                 )
             }

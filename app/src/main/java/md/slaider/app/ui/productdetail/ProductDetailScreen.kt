@@ -1,5 +1,6 @@
 package md.slaider.app.ui.productdetail
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -34,13 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
 import md.slaider.app.data.model.Product
 import md.slaider.app.data.model.ProductSpec
 import md.slaider.app.ui.common.AvailabilityBadge
-import md.slaider.app.ui.common.ProductGridCard
 import md.slaider.app.ui.common.ProductImage
 import md.slaider.app.ui.common.formatLeiOrAsk
 import md.slaider.app.ui.theme.SlaiderBorder
@@ -143,20 +145,17 @@ fun ProductDetailScreen(
 
             if (relatedProducts.isNotEmpty()) {
                 item {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                         SectionTitle("Похожие товары")
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            relatedProducts.forEach { related ->
-                                ProductGridCard(
-                                    product = related,
-                                    onClick = { onProductClick(related.id) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(16.dp))
                     }
                 }
+                items(relatedProducts, key = { "related-${it.id}" }) { related ->
+                    RelatedProductRow(
+                        product = related,
+                        onClick = { onProductClick(related.id) },
+                    )
+                }
+                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
@@ -169,6 +168,41 @@ private fun SectionTitle(text: String) {
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
     )
+}
+
+@Composable
+private fun RelatedProductRow(product: Product, onClick: () -> Unit) {
+    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProductImage(
+                model = product.imageUrl,
+                contentDescription = product.title,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(64.dp),
+            )
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(
+                    text = product.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                AvailabilityBadge(
+                    product.availability,
+                    product.stockQuantity,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Text(formatLeiOrAsk(product.priceLei), style = MaterialTheme.typography.titleMedium)
+        }
+        HorizontalDivider(color = SlaiderBorder)
+    }
 }
 
 @Composable
