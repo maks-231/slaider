@@ -45,6 +45,8 @@ fun ProductListScreen(
     val selectedBrand by viewModel.selectedBrand.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
     val products by viewModel.displayedProducts.collectAsState()
+    val category by viewModel.category.collectAsState()
+    val brands by viewModel.brands.collectAsState()
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -56,18 +58,18 @@ fun ProductListScreen(
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
             }
             Text(
-                text = viewModel.category?.title ?: "",
+                text = category?.title ?: "",
                 style = MaterialTheme.typography.titleLarge,
             )
         }
         Text(
-            text = "Главная / ${viewModel.category?.title ?: ""}",
+            text = "Главная / ${category?.title ?: ""}",
             style = MaterialTheme.typography.bodySmall,
             color = SlaiderTextSecondary,
             modifier = Modifier.padding(top = 8.dp),
         )
 
-        if (viewModel.brands.size > 1) {
+        if (brands.size > 1) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(vertical = 16.dp),
@@ -79,7 +81,7 @@ fun ProductListScreen(
                         label = { Text("Все") },
                     )
                 }
-                items(viewModel.brands) { brand ->
+                items(brands) { brand ->
                     FilterChip(
                         selected = selectedBrand == brand,
                         onClick = { viewModel.onBrandSelected(brand) },

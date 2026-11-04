@@ -43,6 +43,8 @@ fun CatalogScreen(
 ) {
     val query by viewModel.searchQuery.collectAsState()
     val results by viewModel.searchResults.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+    val refreshFailed by viewModel.refreshFailed.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Text(
@@ -52,14 +54,21 @@ fun CatalogScreen(
         )
         SlaiderSearchField(value = query, onValueChange = viewModel::onSearchQueryChange)
 
-        if (query.isBlank()) {
+        if (refreshFailed && categories.isEmpty()) {
+            Text(
+                text = "Не удалось загрузить каталог. Проверьте подключение к backend-прокси.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 24.dp),
+            )
+        } else if (query.isBlank()) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
             ) {
-                items(viewModel.categories, key = { it.id }) { category ->
+                items(categories, key = { it.id }) { category ->
                     CategoryCard(category = category, onClick = { onCategoryClick(category.id) })
                 }
             }

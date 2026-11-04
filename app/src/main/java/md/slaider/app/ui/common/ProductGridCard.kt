@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import md.slaider.app.data.model.Product
 import md.slaider.app.ui.theme.SlaiderBorder
 
@@ -36,23 +35,23 @@ fun ProductGridCard(
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        AsyncImage(
-            model = product.imageRes,
-            contentDescription = product.listTitle,
+        ProductImage(
+            model = product.imageUrl,
+            contentDescription = product.title,
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1.3f),
         )
         Text(
-            text = product.listTitle,
+            text = product.title,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         AvailabilityBadge(product.availability, product.stockQuantity)
         Text(
-            text = formatLei(product.priceLei),
+            text = formatLeiOrAsk(product.priceLei),
             style = MaterialTheme.typography.titleMedium,
         )
     }

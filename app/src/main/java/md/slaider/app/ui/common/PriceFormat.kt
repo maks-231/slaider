@@ -8,3 +8,6 @@ fun formatLei(amount: Int): String {
         .reversed()
     return "$grouped Lei"
 }
+
+fun formatLeiOrAsk(amount: Int?): String =
+    if (amount == null) "Цена по запросу" else formatLei(amount)

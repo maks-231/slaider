@@ -36,13 +36,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import md.slaider.app.data.model.Product
 import md.slaider.app.data.model.ProductSpec
 import md.slaider.app.ui.common.AvailabilityBadge
 import md.slaider.app.ui.common.ProductGridCard
-import md.slaider.app.ui.common.formatLei
+import md.slaider.app.ui.common.ProductImage
+import md.slaider.app.ui.common.formatLeiOrAsk
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
@@ -52,7 +52,8 @@ fun ProductDetailScreen(
     onProductClick: (String) -> Unit,
     viewModel: ProductDetailViewModel = hiltViewModel(),
 ) {
-    val product = viewModel.product
+    val product by viewModel.product.collectAsState()
+    val relatedProducts by viewModel.relatedProducts.collectAsState()
     val quantity by viewModel.quantity.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -65,10 +66,11 @@ fun ProductDetailScreen(
 
     if (product == null) {
         Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
-            Text("Товар не найден")
+            Text("Загрузка...", color = SlaiderTextSecondary)
         }
         return
     }
+    val current = product!!
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -92,9 +94,9 @@ fun ProductDetailScreen(
                     }
                     Text("Назад", style = MaterialTheme.typography.bodyMedium)
                 }
-                AsyncImage(
-                    model = product.imageRes,
-                    contentDescription = product.listTitle,
+                ProductImage(
+                    model = current.imageUrl,
+                    contentDescription = current.title,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1.4f),
                 )
@@ -103,13 +105,13 @@ fun ProductDetailScreen(
             item {
                 Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                     Text(
-                        "Код товара: ${product.sku}",
+                        "Код товара: ${current.sku}",
                         style = MaterialTheme.typography.bodySmall,
                         color = SlaiderTextSecondary,
                         modifier = Modifier.padding(top = 16.dp),
                     )
                     Text(
-                        text = product.title,
+                        text = current.title,
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -118,29 +120,33 @@ fun ProductDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.padding(top = 12.dp),
                     ) {
-                        Text(formatLei(product.priceLei), style = MaterialTheme.typography.headlineSmall)
-                        AvailabilityBadge(product.availability, product.stockQuantity)
+                        Text(formatLeiOrAsk(current.priceLei), style = MaterialTheme.typography.headlineSmall)
+                        AvailabilityBadge(current.availability, current.stockQuantity)
                     }
 
-                    SectionTitle("Характеристики")
-                    product.specs.forEach { spec -> SpecRow(spec) }
+                    if (current.specs.isNotEmpty()) {
+                        SectionTitle("Характеристики")
+                        current.specs.forEach { spec -> SpecRow(spec) }
+                    }
 
-                    SectionTitle("Описание")
-                    Text(
-                        text = product.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SlaiderTextSecondary,
-                        modifier = Modifier.padding(bottom = 16.dp),
-                    )
+                    if (!current.description.isNullOrBlank()) {
+                        SectionTitle("Описание")
+                        Text(
+                            text = current.description.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = SlaiderTextSecondary,
+                            modifier = Modifier.padding(bottom = 16.dp),
+                        )
+                    }
                 }
             }
 
-            if (viewModel.relatedProducts.isNotEmpty()) {
+            if (relatedProducts.isNotEmpty()) {
                 item {
                     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                         SectionTitle("Похожие товары")
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            viewModel.relatedProducts.forEach { related ->
+                            relatedProducts.forEach { related ->
                                 ProductGridCard(
                                     product = related,
                                     onClick = { onProductClick(related.id) },

@@ -3,17 +3,23 @@ package md.slaider.app.data.cart
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import md.slaider.app.data.sample.SampleCatalog
+import kotlinx.coroutines.flow.combine
+import md.slaider.app.data.catalog.toDomain
+import md.slaider.app.data.local.catalog.CatalogDao
 
 @Singleton
 class CartRepository @Inject constructor(
     private val cartDao: CartDao,
+    private val catalogDao: CatalogDao,
 ) {
 
-    val lineItems: Flow<List<CartLineItem>> = cartDao.observeAll().map { entities ->
-        entities.mapNotNull { entity ->
-            SampleCatalog.productById(entity.productId)?.let { product ->
+    val lineItems: Flow<List<CartLineItem>> = combine(
+        cartDao.observeAll(),
+        catalogDao.observeAllProducts(),
+    ) { cartEntities, productEntities ->
+        val productsById = productEntities.associateBy { it.id }
+        cartEntities.mapNotNull { entity ->
+            productsById[entity.productId]?.toDomain()?.let { product ->
                 CartLineItem(product = product, quantity = entity.quantity)
             }
         }

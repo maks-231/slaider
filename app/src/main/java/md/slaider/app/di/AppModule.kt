@@ -10,6 +10,7 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import md.slaider.app.data.cart.AppDatabase
 import md.slaider.app.data.cart.CartDao
+import md.slaider.app.data.local.catalog.CatalogDao
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -18,8 +19,15 @@ object AppModule {
     @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "slaider.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "slaider.db")
+            // Phase 2 is still internal testing — no migration path needed yet,
+            // a schema bump just wipes local cart/cache on upgrade.
+            .fallbackToDestructiveMigration()
+            .build()
 
     @Provides
     fun provideCartDao(database: AppDatabase): CartDao = database.cartDao()
+
+    @Provides
+    fun provideCatalogDao(database: AppDatabase): CatalogDao = database.catalogDao()
 }

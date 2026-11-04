@@ -9,10 +9,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import md.slaider.app.data.catalog.CatalogRepository
 import md.slaider.app.data.model.Category
 import md.slaider.app.data.model.Product
-import md.slaider.app.data.sample.SampleCatalog
 
 enum class SortOption(val label: String) {
     PRICE_ASC("Сначала дешевле"),
@@ -22,14 +24,21 @@ enum class SortOption(val label: String) {
 @HiltViewModel
 class ProductListViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
+    private val repository: CatalogRepository,
 ) : ViewModel() {
 
     private val categoryId: String = checkNotNull(savedStateHandle["categoryId"])
 
-    val category: Category? = SampleCatalog.categoryById(categoryId)
-    private val allProducts: List<Product> = SampleCatalog.productsByCategory(categoryId)
+    val category: StateFlow<Category?> = repository.categories
+        .map { it.firstOrNull { category -> category.id == categoryId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val brands: List<String> = allProducts.mapNotNull { it.brand }.distinct()
+    private val allProducts: StateFlow<List<Product>> = repository.productsByCategory(categoryId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val brands: StateFlow<List<String>> = allProducts
+        .map { products -> products.mapNotNull { it.brand }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _selectedBrand = MutableStateFlow<String?>(null)
     val selectedBrand: StateFlow<String?> = _selectedBrand
@@ -38,18 +47,25 @@ class ProductListViewModel @Inject constructor(
     val sortOption: StateFlow<SortOption> = _sortOption
 
     val displayedProducts: StateFlow<List<Product>> = combine(
+        allProducts,
         _selectedBrand,
         _sortOption,
-    ) { brand, sort ->
-        allProducts
+    ) { products, brand, sort ->
+        products
             .filter { brand == null || it.brand == brand }
             .let { list ->
                 when (sort) {
-                    SortOption.PRICE_ASC -> list.sortedBy { it.priceLei }
-                    SortOption.PRICE_DESC -> list.sortedByDescending { it.priceLei }
+                    SortOption.PRICE_ASC -> list.sortedBy { it.priceLei ?: Int.MAX_VALUE }
+                    SortOption.PRICE_DESC -> list.sortedByDescending { it.priceLei ?: Int.MIN_VALUE }
                 }
             }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), allProducts)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        viewModelScope.launch {
+            runCatching { repository.refreshCategoryProducts(categoryId) }
+        }
+    }
 
     fun onBrandSelected(brand: String?) {
         _selectedBrand.value = brand

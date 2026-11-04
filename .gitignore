@@ -17,3 +17,9 @@ captures/
 
 # OS
 .DS_Store
+
+# Backend (Python)
+backend/.venv/
+backend/catalog.db
+backend/__pycache__/
+backend/app/**/__pycache__/

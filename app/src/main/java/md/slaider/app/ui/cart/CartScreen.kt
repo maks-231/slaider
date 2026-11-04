@@ -38,7 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
+import md.slaider.app.ui.common.ProductImage
 import md.slaider.app.data.cart.CartLineItem
 import md.slaider.app.ui.common.AvailabilityBadge
 import md.slaider.app.ui.common.formatLei
@@ -131,15 +131,15 @@ private fun CartLineRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        AsyncImage(
-            model = line.product.imageRes,
-            contentDescription = line.product.listTitle,
+        ProductImage(
+            model = line.product.imageUrl,
+            contentDescription = line.product.title,
             contentScale = ContentScale.Fit,
             modifier = Modifier.size(64.dp),
         )
         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
-                text = line.product.listTitle,
+                text = line.product.title,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

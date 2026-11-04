@@ -1,0 +1,76 @@
+"""Scraper and app configuration.
+
+Category mapping is a deliberate scope decision for Phase 2: the Android app's
+6 hardcoded categories from Phase 1 (see app/data/sample/SampleCatalog.kt) are
+mapped to the closest real slaider.md category paths, found by manually
+inspecting the live site's navigation. The real site's taxonomy is much
+deeper/messier than these 6 buckets (hundreds of nested subcategories), so
+this is a representative slice, not the full site.
+"""
+
+BASE_URL = "https://slaider.md"
+USER_AGENT = "Mozilla/5.0 (compatible; SlaiderAppScraper/0.1; +https://slaider.md)"
+
+# Be a polite scraper: robots.txt doesn't disallow catalog pages, but we still
+# throttle requests rather than hammering the site.
+REQUEST_DELAY_SECONDS = 0.4
+REQUEST_TIMEOUT_SECONDS = 15.0
+
+# Safety net so a single huge real category (e.g. "компьютеры и
+# комплектующие" has 200+ products across all its sub-parts) can't make a
+# scrape run unbounded. Generous enough to give the app a real, varied
+# catalog without a multi-thousand-product crawl.
+MAX_PRODUCTS_PER_SEED_PATH = 100
+
+# app category id -> (title, icon, [real site category paths to crawl])
+# icon values match md.slaider.app.data.model.CategoryIcon on the Android side.
+CATEGORY_MAP: dict[str, dict] = {
+    "laptops": {
+        "title": "Ноутбуки",
+        "icon": "LAPTOPS",
+        "paths": [
+            "noutbuki/acer",
+            "noutbuki/asus",
+            "noutbuki/dell",
+            "noutbuki/hewlet-pacard",
+            "noutbuki/lenovo",
+            "noutbuki/lg-ru",
+            "noutbuki/msi-ru",
+            "noutbuki/samsung-ru",
+        ],
+    },
+    "desktops": {
+        "title": "Компьютеры",
+        "icon": "DESKTOPS",
+        "paths": ["kompyutery-i-komplektuyuschie"],
+    },
+    "networking": {
+        "title": "Сети",
+        "icon": "NETWORKING",
+        "paths": ["setevoe-oborudovanie"],
+    },
+    "appliances": {
+        "title": "Бытовая техника",
+        "icon": "APPLIANCES",
+        "paths": ["mda-krupnobytovaya-tehnika", "sda-melkobytovaya-tehnika"],
+    },
+    "surveillance": {
+        "title": "Видеонаблюдение",
+        "icon": "SURVEILLANCE",
+        "paths": ["novinki/ezviz-kamery-dlya-doma"],
+    },
+    "audio": {
+        "title": "Аудиотехника",
+        "icon": "AUDIO",
+        "paths": ["audio-tehnika-gadzhety/naushniki", "audio-tehnika-gadzhety/kolonki"],
+    },
+}
+
+KNOWN_BRANDS = [
+    "Lenovo", "HP", "Hewlett-Packard", "Asus", "Acer", "Dell", "Samsung", "LG",
+    "MSI", "Apple", "Xiaomi", "JBL", "Sennheiser", "Huawei", "Hoco", "Kingston",
+    "Apacer", "AOC", "Ezviz", "Hikvision", "TP-Link", "TP-LINK", "Mikrotik",
+    "D-Link", "Ubiquiti", "Philips", "Logitech", "A4Tech", "Genius", "Canon",
+    "Epson", "Transcend", "ADATA", "WD", "Seagate", "Toshiba", "Monster",
+    "EPOS", "MYRIA",
+]
