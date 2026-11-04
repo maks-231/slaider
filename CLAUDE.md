@@ -6,11 +6,44 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Android SDK is installed at `~/Android/Sdk` (platform-tools, `platforms;android-34`, `build-tools;34.0.0`), with `ANDROID_HOME`/`ANDROID_SDK_ROOT`/`PATH` exported from `~/.profile` (also fixes a pre-existing bug there where `JAVA_HOME` pointed at the `java` binary instead of the JDK root — this broke `sdkmanager` and would have broken any other JDK-root-expecting tool). Android Studio is installed via Flatpak (`com.google.AndroidStudio`) for IDE use; launch with `flatpak run com.google.AndroidStudio`. JDK is OpenJDK 21, already present system-wide. Testing target is a physical Android phone over USB (not an emulator) — connect it with USB debugging enabled and verify with `adb devices`.
 
+No system-wide Gradle is installed; the project's `./gradlew` wrapper is self-contained (Gradle 8.9) and should always be used instead.
+
+`adb` needs a udev rule to see Android devices on this machine without root — `/etc/udev/rules.d/51-android.rules` (vendor id `04e8` for Samsung; add more vendor ids there if testing with a different phone brand). Without it `adb devices` silently shows nothing. Creating/editing that file needs `sudo`, which requires a real terminal (not available from inside Claude Code — no TTY for the password prompt), so ask the user to run it directly if it's ever missing.
+
 ## Project status
 
-This repository is **pre-implementation**. No Android project (no Gradle files, no source code) has been scaffolded yet. The only content is a planning document at `plans/PROPOSAL.md`. There are currently no build, lint, or test commands because there is no buildable project.
+Phase 1 is scaffolded and builds successfully: a single-module Gradle/Kotlin Android app (`app/`) with Compose + Material 3, Hilt, Room, Navigation-Compose, and Coil. No backend code exists yet (none is expected until Phase 2).
 
-When code is eventually scaffolded here, update this file with the real build/lint/test commands (e.g. `./gradlew assembleDebug`, `./gradlew testDebugUnitTest`, `./gradlew lint`) and module layout — do not invent them in the meantime.
+### Build commands
+
+- `./gradlew assembleDebug` — build the debug APK (output: `app/build/outputs/apk/debug/app-debug.apk`)
+- `./gradlew installDebug` — build and install on a connected device/emulator (`adb devices` must show one first)
+- `./gradlew lint` — Android lint
+- No unit/instrumented tests exist yet (Phase 1 has no business logic complex enough to warrant them beyond what manual testing covers)
+
+The Gradle wrapper (`./gradlew`) is committed and self-contained — no system-wide Gradle install is required. It was generated with Gradle 8.9 against AGP 8.5.2 / Kotlin 2.0.21.
+
+### Module layout
+
+Single `app` module, package `md.slaider.app`:
+
+- `data/model/` — `Category`, `Product`, `Availability` (plain data classes, no framework deps)
+- `data/sample/SampleCatalog.kt` — the Phase 1 hardcoded catalog (6 categories, 8 products reused from the Figma prototype)
+- `data/cart/` — Room entity/DAO/database + `CartRepository` (joins Room cart rows with `SampleCatalog` products — the catalog itself is never persisted, only cart line items are)
+- `data/order/` — `OrderSummary` + `LastOrderHolder`, an in-memory singleton holding the most recent mock order for the confirmation screen (Phase 1 has no order history, so nothing is persisted)
+- `di/AppModule.kt` — Hilt bindings for the Room database/DAO
+- `ui/theme/` — Compose theme (blue accent, light-only — no dark theme was designed yet)
+- `ui/nav/` — `Destinations`, `SlaiderNavHost`, `SlaiderBottomNavBar` (3 tabs: Каталог/Корзина/Аккаунт — see note below)
+- `ui/common/` — shared composables (`ProductGridCard`, `AvailabilityBadge`, `SlaiderSearchField`, price formatting, category→icon mapping)
+- `ui/catalog/`, `ui/productlist/`, `ui/productdetail/`, `ui/cart/`, `ui/checkout/`, `ui/orderconfirmed/`, `ui/account/` — one package per screen, each with a `*Screen.kt` (Compose) + `*ViewModel.kt` (`@HiltViewModel`) pair
+
+### Phase 1 implementation notes (decisions made during scaffolding)
+
+- **Bottom nav is 3 tabs** (Каталог / Корзина / Аккаунт), not the 4 shown in the Figma prototype (which also had "Поиск") — search lives in the Catalog screen's search field instead, and the Аккаунт tab is a static placeholder explaining accounts arrive in a later phase. User-confirmed decision.
+- **Product photos are real**, pulled from the Figma file via the Figma MCP's `download_assets` (not a new paid generation) and committed as JPEGs under `app/src/main/res/drawable/`. Category icons use Material Icons Extended instead (generic concepts — laptop/network/camera/etc. — with no need to re-pull Figma SVGs).
+- **Package name**: `md.slaider.app` (user-confirmed).
+- `minSdk` 26 / `targetSdk` & `compileSdk` 34. No `INTERNET` permission is declared — intentional, since Phase 1 makes zero network calls.
+- No app icon density set was produced (adaptive icon XML only) — matches the ROADMAP's explicit note that publication-grade assets aren't needed until a real release is decided.
 
 ## What this project is
 

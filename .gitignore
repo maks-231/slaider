@@ -1,0 +1,19 @@
+# Gradle
+.gradle/
+build/
+app/build/
+
+# Local config (SDK path, per-machine)
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.navigation/
+captures/
+
+# Kotlin / Compose compiler metrics
+*.hprof
+
+# OS
+.DS_Store

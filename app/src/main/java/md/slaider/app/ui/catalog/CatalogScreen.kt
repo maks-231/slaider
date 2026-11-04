@@ -1,0 +1,118 @@
+package md.slaider.app.ui.catalog
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import md.slaider.app.data.model.Category
+import md.slaider.app.ui.common.ProductGridCard
+import md.slaider.app.ui.common.SlaiderSearchField
+import md.slaider.app.ui.common.toImageVector
+import md.slaider.app.ui.theme.SlaiderBorder
+import md.slaider.app.ui.theme.SlaiderSurfaceMuted
+
+@Composable
+fun CatalogScreen(
+    onCategoryClick: (String) -> Unit,
+    onProductClick: (String) -> Unit,
+    viewModel: CatalogViewModel = hiltViewModel(),
+) {
+    val query by viewModel.searchQuery.collectAsState()
+    val results by viewModel.searchResults.collectAsState()
+
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Text(
+            text = "Каталог",
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
+        )
+        SlaiderSearchField(value = query, onValueChange = viewModel::onSearchQueryChange)
+
+        if (query.isBlank()) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
+            ) {
+                items(viewModel.categories, key = { it.id }) { category ->
+                    CategoryCard(category = category, onClick = { onCategoryClick(category.id) })
+                }
+            }
+        } else if (results.isEmpty()) {
+            Text(
+                text = "Ничего не найдено по запросу «$query»",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 24.dp),
+            )
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
+            ) {
+                items(results, key = { it.id }) { product ->
+                    ProductGridCard(product = product, onClick = { onProductClick(product.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryCard(category: Category, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1.65f)
+            .clip(RoundedCornerShape(12.dp))
+            .border(BorderStroke(1.dp, SlaiderBorder), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(SlaiderSurfaceMuted),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = category.icon.toImageVector(),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Text(
+            text = category.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
