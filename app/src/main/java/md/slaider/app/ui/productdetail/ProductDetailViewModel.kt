@@ -14,11 +14,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import md.slaider.app.data.auth.AuthRepository
 import md.slaider.app.data.catalog.CatalogRepository
 import md.slaider.app.data.cart.CartRepository
 import md.slaider.app.data.model.Product
+import md.slaider.app.data.wishlist.WishlistRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -26,12 +29,18 @@ class ProductDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val cartRepository: CartRepository,
     private val catalogRepository: CatalogRepository,
+    private val authRepository: AuthRepository,
+    private val wishlistRepository: WishlistRepository,
 ) : ViewModel() {
 
     private val productId: String = checkNotNull(savedStateHandle["productId"])
 
     val product: StateFlow<Product?> = catalogRepository.product(productId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val isWishlisted: StateFlow<Boolean> = wishlistRepository.wishlist
+        .map { items -> items.any { it.id == productId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val relatedProducts: StateFlow<List<Product>> = product
         .filterNotNull()
@@ -45,6 +54,9 @@ class ProductDetailViewModel @Inject constructor(
 
     private val _addedToCartEvent = MutableSharedFlow<Unit>()
     val addedToCartEvent: SharedFlow<Unit> = _addedToCartEvent
+
+    private val _navigateToLoginEvent = MutableSharedFlow<Unit>()
+    val navigateToLoginEvent: SharedFlow<Unit> = _navigateToLoginEvent
 
     init {
         viewModelScope.launch {
@@ -66,6 +78,16 @@ class ProductDetailViewModel @Inject constructor(
         viewModelScope.launch {
             cartRepository.addToCart(current.id, _quantity.value)
             _addedToCartEvent.emit(Unit)
+        }
+    }
+
+    fun onWishlistClick() {
+        viewModelScope.launch {
+            if (authRepository.currentUser.value == null) {
+                _navigateToLoginEvent.emit(Unit)
+            } else {
+                wishlistRepository.toggle(productId)
+            }
         }
     }
 }

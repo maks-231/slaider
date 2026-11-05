@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -28,7 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import md.slaider.app.data.order.OrderSummary
+import md.slaider.app.data.model.Order
 import md.slaider.app.ui.common.formatLei
 import md.slaider.app.ui.theme.SlaiderSuccessBg
 import md.slaider.app.ui.theme.SlaiderSuccessIcon
@@ -38,6 +39,7 @@ import md.slaider.app.ui.theme.SlaiderTextSecondary
 @Composable
 fun OrderConfirmedScreen(
     onReturnToCatalog: () -> Unit,
+    onNavigateToOrderHistory: () -> Unit,
     viewModel: OrderConfirmedViewModel = hiltViewModel(),
 ) {
     val order by viewModel.order.collectAsState()
@@ -70,7 +72,7 @@ fun OrderConfirmedScreen(
 
         if (order != null) {
             Text(
-                text = "Заявка №${order!!.orderNumber}",
+                text = "Заявка №${order!!.id}",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 8.dp),
@@ -85,24 +87,31 @@ fun OrderConfirmedScreen(
             modifier = Modifier.padding(top = 12.dp),
         )
 
-        order?.let { summary ->
-            OrderSummaryCard(summary, modifier = Modifier.padding(top = 24.dp))
+        order?.let { current ->
+            OrderSummaryCard(current, modifier = Modifier.padding(top = 24.dp))
         }
 
         Spacer(Modifier.weight(1f))
 
         Button(
             onClick = onReturnToCatalog,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp).height(48.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).height(48.dp),
             shape = RoundedCornerShape(12.dp),
         ) {
             Text("Вернуться в каталог")
+        }
+        OutlinedButton(
+            onClick = onNavigateToOrderHistory,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            Text("Мои заказы")
         }
     }
 }
 
 @Composable
-private fun OrderSummaryCard(summary: OrderSummary, modifier: Modifier = Modifier) {
+private fun OrderSummaryCard(order: Order, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -110,10 +119,10 @@ private fun OrderSummaryCard(summary: OrderSummary, modifier: Modifier = Modifie
             .background(SlaiderSurfaceMuted)
             .padding(16.dp),
     ) {
-        SummaryRow("Товары", "${summary.itemCount} шт.")
-        SummaryRow("Доставка", summary.deliveryLabel)
-        SummaryRow("Оплата", summary.paymentLabel)
-        SummaryRow("Итого", formatLei(summary.totalLei))
+        SummaryRow("Товары", "${order.items.sumOf { it.quantity }} шт.")
+        SummaryRow("Доставка", order.deliveryLabel)
+        SummaryRow("Оплата", order.paymentLabel)
+        SummaryRow("Итого", formatLei(order.totalLei))
     }
 }
 

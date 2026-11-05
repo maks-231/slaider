@@ -17,3 +17,8 @@ val SlaiderOnOrderText = Color(0xFF6B7280)
 
 val SlaiderSuccessBg = Color(0xFFDCFCE7)
 val SlaiderSuccessIcon = Color(0xFF16A34A)
+
+val SlaiderPendingBg = Color(0xFFFEF3C7)
+val SlaiderPendingText = Color(0xFFB45309)
+val SlaiderCancelledBg = Color(0xFFFEE2E2)
+val SlaiderCancelledText = Color(0xFFDC2626)

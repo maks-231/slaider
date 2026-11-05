@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,11 +54,13 @@ import md.slaider.app.ui.theme.SlaiderTextSecondary
 fun ProductDetailScreen(
     onBack: () -> Unit,
     onProductClick: (String) -> Unit,
+    onNavigateToLogin: () -> Unit,
     viewModel: ProductDetailViewModel = hiltViewModel(),
 ) {
     val product by viewModel.product.collectAsState()
     val relatedProducts by viewModel.relatedProducts.collectAsState()
     val quantity by viewModel.quantity.collectAsState()
+    val isWishlisted by viewModel.isWishlisted.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -64,6 +68,10 @@ fun ProductDetailScreen(
         viewModel.addedToCartEvent.collect {
             scope.launch { snackbarHostState.showSnackbar("Добавлено в корзину") }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.navigateToLoginEvent.collect { onNavigateToLogin() }
     }
 
     if (product == null) {
@@ -89,12 +97,19 @@ fun ProductDetailScreen(
             item {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp),
                 ) {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
                     }
-                    Text("Назад", style = MaterialTheme.typography.bodyMedium)
+                    Text("Назад", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    IconButton(onClick = viewModel::onWishlistClick) {
+                        Icon(
+                            imageVector = if (isWishlisted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = if (isWishlisted) "Убрать из отложенных" else "В отложенные",
+                            tint = if (isWishlisted) MaterialTheme.colorScheme.error else SlaiderTextSecondary,
+                        )
+                    }
                 }
                 ProductImage(
                     model = current.imageUrl,

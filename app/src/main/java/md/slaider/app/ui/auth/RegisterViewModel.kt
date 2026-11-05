@@ -1,0 +1,98 @@
+package md.slaider.app.ui.auth
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import md.slaider.app.data.auth.AuthRepository
+
+@HiltViewModel
+class RegisterViewModel @Inject constructor(
+    private val authRepository: AuthRepository,
+) : ViewModel() {
+
+    private val _name = MutableStateFlow("")
+    val name: StateFlow<String> = _name
+
+    private val _email = MutableStateFlow("")
+    val email: StateFlow<String> = _email
+
+    private val _phone = MutableStateFlow("")
+    val phone: StateFlow<String> = _phone
+
+    private val _password = MutableStateFlow("")
+    val password: StateFlow<String> = _password
+
+    private val _confirmPassword = MutableStateFlow("")
+    val confirmPassword: StateFlow<String> = _confirmPassword
+
+    private val _agreedToTerms = MutableStateFlow(false)
+    val agreedToTerms: StateFlow<Boolean> = _agreedToTerms
+
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage
+
+    private val _registerSucceeded = MutableSharedFlow<Unit>()
+    val registerSucceeded: SharedFlow<Unit> = _registerSucceeded
+
+    val canSubmit: StateFlow<Boolean> = combine(
+        combine(_name, _email, _phone) { name, email, phone -> Triple(name, email, phone) },
+        combine(_password, _confirmPassword, _agreedToTerms) { password, confirm, agreed ->
+            Triple(password, confirm, agreed)
+        },
+    ) { (name, email, phone), (password, confirm, agreed) ->
+        name.isNotBlank() && email.isNotBlank() && phone.isNotBlank() &&
+            password.isNotBlank() && password == confirm && agreed
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun onNameChange(value: String) {
+        _name.value = value
+    }
+
+    fun onEmailChange(value: String) {
+        _email.value = value
+        _errorMessage.value = null
+    }
+
+    fun onPhoneChange(value: String) {
+        _phone.value = value
+    }
+
+    fun onPasswordChange(value: String) {
+        _password.value = value
+    }
+
+    fun onConfirmPasswordChange(value: String) {
+        _confirmPassword.value = value
+    }
+
+    fun onAgreedToTermsChange(value: Boolean) {
+        _agreedToTerms.value = value
+    }
+
+    fun register() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            authRepository.register(
+                name = _name.value.trim(),
+                email = _email.value.trim(),
+                phone = _phone.value.trim(),
+                password = _password.value,
+            )
+                .onSuccess { _registerSucceeded.emit(Unit) }
+                .onFailure { _errorMessage.value = "Не удалось зарегистрироваться — возможно, email уже занят" }
+            _isLoading.value = false
+        }
+    }
+}

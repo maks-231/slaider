@@ -1,16 +1,183 @@
+import uuid
+
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy.orm import Session
 
-from app.db import get_db
-from app.models import Category, Product
-from app.schemas import CategoryOut, ProductOut
+from app.db import engine, get_db
+from app.models import Base, Category, Order, OrderItem, Product, User, WishlistItem
+from app.schemas import (
+    CategoryOut,
+    LoginRequest,
+    OrderCreateRequest,
+    OrderOut,
+    ProductOut,
+    ProfileUpdateRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserOut,
+)
+from app.security import create_access_token, get_current_user, hash_password, verify_password
 
 app = FastAPI(title="Slaider catalog proxy", version="0.1.0")
+
+# Users table doesn't depend on the scraper having run — make sure it exists
+# on startup regardless (catalog tables are still created by scraper/run.py).
+Base.metadata.create_all(bind=engine)
 
 
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+@app.post("/api/auth/register", response_model=TokenResponse)
+def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+    existing = db.query(User).filter(User.email == payload.email).first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="Email already registered")
+
+    user = User(
+        id=uuid.uuid4().hex,
+        name=payload.name,
+        email=payload.email,
+        phone=payload.phone,
+        password_hash=hash_password(payload.password),
+    )
+    db.add(user)
+    db.commit()
+
+    return TokenResponse(access_token=create_access_token(user.id))
+
+
+@app.post("/api/auth/login", response_model=TokenResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    if user is None or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    return TokenResponse(access_token=create_access_token(user.id))
+
+
+@app.get("/api/auth/me", response_model=UserOut)
+def get_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+
+@app.put("/api/auth/me", response_model=UserOut)
+def update_me(
+    payload: ProfileUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    current_user.name = payload.name
+    current_user.phone = payload.phone
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@app.get("/api/wishlist", response_model=list[ProductOut])
+def get_wishlist(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return (
+        db.query(Product)
+        .join(WishlistItem, WishlistItem.product_id == Product.id)
+        .filter(WishlistItem.user_id == current_user.id)
+        .all()
+    )
+
+
+@app.post("/api/wishlist/{product_id}", status_code=204)
+def add_to_wishlist(
+    product_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if db.get(Product, product_id) is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    if db.get(WishlistItem, (current_user.id, product_id)) is None:
+        db.add(WishlistItem(user_id=current_user.id, product_id=product_id))
+        db.commit()
+
+
+@app.delete("/api/wishlist/{product_id}", status_code=204)
+def remove_from_wishlist(
+    product_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    existing = db.get(WishlistItem, (current_user.id, product_id))
+    if existing is not None:
+        db.delete(existing)
+        db.commit()
+
+
+@app.post("/api/orders", response_model=OrderOut)
+def create_order(
+    payload: OrderCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not payload.items:
+        raise HTTPException(status_code=400, detail="Order must have at least one item")
+
+    order = Order(
+        user_id=current_user.id,
+        status="PENDING",
+        delivery_method=payload.delivery_method,
+        delivery_label=payload.delivery_label,
+        payment_method=payload.payment_method,
+        payment_label=payload.payment_label,
+        contact_name=payload.contact_name,
+        contact_phone=payload.contact_phone,
+        total_lei=0,
+    )
+
+    total_lei = 0
+    for item in payload.items:
+        product = db.get(Product, item.product_id)
+        if product is None:
+            raise HTTPException(status_code=404, detail=f"Product not found: {item.product_id}")
+
+        # Snapshot title/price from the catalog now — never trust a client-sent price.
+        price_lei = product.price_lei or 0
+        total_lei += price_lei * item.quantity
+        order.items.append(
+            OrderItem(
+                product_id=product.id,
+                title=product.title,
+                price_lei=price_lei,
+                quantity=item.quantity,
+            )
+        )
+
+    order.total_lei = total_lei
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@app.get("/api/orders", response_model=list[OrderOut])
+def list_orders(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return (
+        db.query(Order)
+        .filter(Order.user_id == current_user.id)
+        .order_by(Order.created_at.desc())
+        .all()
+    )
+
+
+@app.get("/api/orders/{order_id}", response_model=OrderOut)
+def get_order(
+    order_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    order = db.get(Order, order_id)
+    if order is None or order.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
 
 
 @app.get("/api/categories", response_model=list[CategoryOut])

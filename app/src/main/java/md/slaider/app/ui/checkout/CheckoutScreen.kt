@@ -36,7 +36,8 @@ import md.slaider.app.ui.theme.SlaiderTextSecondary
 @Composable
 fun CheckoutScreen(
     onBack: () -> Unit,
-    onOrderConfirmed: () -> Unit,
+    onOrderConfirmed: (Int) -> Unit,
+    onNavigateToLogin: () -> Unit,
     viewModel: CheckoutViewModel = hiltViewModel(),
 ) {
     val selectedDelivery by viewModel.selectedDelivery.collectAsState()
@@ -44,9 +45,15 @@ fun CheckoutScreen(
     val contactName by viewModel.contactName.collectAsState()
     val contactPhone by viewModel.contactPhone.collectAsState()
     val canSubmit by viewModel.canSubmit.collectAsState()
+    val isSubmitting by viewModel.isSubmitting.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsState()
 
     LaunchedEffect(Unit) {
-        viewModel.orderConfirmedEvent.collect { onOrderConfirmed() }
+        viewModel.orderConfirmedEvent.collect { orderId -> onOrderConfirmed(orderId) }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.navigateToLoginEvent.collect { onNavigateToLogin() }
     }
 
     LazyColumn(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -94,13 +101,22 @@ fun CheckoutScreen(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
             )
 
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage ?: "",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+            }
+
             Button(
                 onClick = viewModel::confirmOrder,
-                enabled = canSubmit,
+                enabled = canSubmit && !isSubmitting,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp).height(48.dp),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Подтвердить заказ")
+                Text(if (isSubmitting) "Отправка..." else "Подтвердить заказ")
             }
         }
     }

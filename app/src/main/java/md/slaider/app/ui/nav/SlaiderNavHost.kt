@@ -11,13 +11,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import md.slaider.app.ui.account.AccountStubScreen
+import md.slaider.app.ui.account.AccountScreen
+import md.slaider.app.ui.auth.LoginScreen
+import md.slaider.app.ui.auth.RegisterScreen
 import md.slaider.app.ui.cart.CartScreen
 import md.slaider.app.ui.catalog.CatalogScreen
 import md.slaider.app.ui.checkout.CheckoutScreen
 import md.slaider.app.ui.orderconfirmed.OrderConfirmedScreen
+import md.slaider.app.ui.orderhistory.OrderDetailScreen
+import md.slaider.app.ui.orderhistory.OrderHistoryScreen
 import md.slaider.app.ui.productdetail.ProductDetailScreen
 import md.slaider.app.ui.productlist.ProductListScreen
+import md.slaider.app.ui.wishlist.WishlistScreen
 
 @Composable
 fun SlaiderNavHost() {
@@ -73,6 +78,7 @@ fun SlaiderNavHost() {
                         // id) would silently no-op instead of pushing the new product.
                         navController.navigate(Destinations.productDetail(productId))
                     },
+                    onNavigateToLogin = { navController.navigate(Destinations.LOGIN) },
                 )
             }
 
@@ -90,26 +96,87 @@ fun SlaiderNavHost() {
             composable(Destinations.CHECKOUT) {
                 CheckoutScreen(
                     onBack = { navController.popBackStack() },
-                    onOrderConfirmed = {
-                        navController.navigate(Destinations.ORDER_CONFIRMED) {
+                    onOrderConfirmed = { orderId ->
+                        navController.navigate(Destinations.orderConfirmed(orderId)) {
                             popUpTo(Destinations.CART) { inclusive = true }
                         }
                     },
+                    onNavigateToLogin = { navController.navigate(Destinations.LOGIN) },
                 )
             }
 
-            composable(Destinations.ORDER_CONFIRMED) {
+            composable(
+                route = Destinations.ORDER_CONFIRMED_PATTERN,
+                arguments = listOf(navArgument("orderId") { type = NavType.IntType }),
+            ) {
                 OrderConfirmedScreen(
                     onReturnToCatalog = {
                         navController.navigate(Destinations.CATALOG) {
                             popUpTo(Destinations.CATALOG) { inclusive = true }
                         }
                     },
+                    onNavigateToOrderHistory = {
+                        navController.navigate(Destinations.ORDER_HISTORY) {
+                            popUpTo(Destinations.CATALOG)
+                        }
+                    },
                 )
             }
 
+            composable(Destinations.ORDER_HISTORY) {
+                OrderHistoryScreen(
+                    onBack = { navController.popBackStack() },
+                    onOrderClick = { orderId ->
+                        navController.navigate(Destinations.orderDetail(orderId))
+                    },
+                )
+            }
+
+            composable(
+                route = Destinations.ORDER_DETAIL_PATTERN,
+                arguments = listOf(navArgument("orderId") { type = NavType.IntType }),
+            ) {
+                OrderDetailScreen(onBack = { navController.popBackStack() })
+            }
+
             composable(Destinations.ACCOUNT) {
-                AccountStubScreen()
+                AccountScreen(
+                    onNavigateToLogin = { navController.navigate(Destinations.LOGIN) },
+                    onNavigateToRegister = { navController.navigate(Destinations.REGISTER) },
+                    onNavigateToWishlist = { navController.navigate(Destinations.WISHLIST) },
+                    onNavigateToOrderHistory = { navController.navigate(Destinations.ORDER_HISTORY) },
+                )
+            }
+
+            composable(Destinations.WISHLIST) {
+                WishlistScreen(
+                    onBack = { navController.popBackStack() },
+                    onProductClick = { productId ->
+                        navController.navigate(Destinations.productDetail(productId))
+                    },
+                )
+            }
+
+            composable(Destinations.LOGIN) {
+                LoginScreen(
+                    onLoggedIn = { navController.popBackStack() },
+                    onNavigateToRegister = {
+                        navController.navigate(Destinations.REGISTER) {
+                            popUpTo(Destinations.LOGIN) { inclusive = true }
+                        }
+                    },
+                )
+            }
+
+            composable(Destinations.REGISTER) {
+                RegisterScreen(
+                    onRegistered = { navController.popBackStack(Destinations.ACCOUNT, inclusive = false) },
+                    onNavigateToLogin = {
+                        navController.navigate(Destinations.LOGIN) {
+                            popUpTo(Destinations.REGISTER) { inclusive = true }
+                        }
+                    },
+                )
             }
         }
     }

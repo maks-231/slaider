@@ -8,6 +8,18 @@ deeper/messier than these 6 buckets (hundreds of nested subcategories), so
 this is a representative slice, not the full site.
 """
 
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Dev fallback so the server still boots without a .env file; real deployments
+# must set a proper secret via the environment.
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "insecure-dev-secret-change-me")
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRE_MINUTES = 60 * 24 * 30  # 30 days — no refresh token flow yet (Phase 3a scope)
+
 BASE_URL = "https://slaider.md"
 USER_AGENT = "Mozilla/5.0 (compatible; SlaiderAppScraper/0.1; +https://slaider.md)"
 

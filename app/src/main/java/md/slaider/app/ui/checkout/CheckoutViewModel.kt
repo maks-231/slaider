@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -15,15 +14,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import md.slaider.app.data.auth.AuthRepository
 import md.slaider.app.data.cart.CartLineItem
 import md.slaider.app.data.cart.CartRepository
-import md.slaider.app.data.order.LastOrderHolder
-import md.slaider.app.data.order.OrderSummary
+import md.slaider.app.data.order.OrderRepository
 
 @HiltViewModel
 class CheckoutViewModel @Inject constructor(
     private val cartRepository: CartRepository,
-    private val lastOrderHolder: LastOrderHolder,
+    private val orderRepository: OrderRepository,
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
 
     val lineItems: StateFlow<List<CartLineItem>> = cartRepository.lineItems
@@ -49,12 +49,29 @@ class CheckoutViewModel @Inject constructor(
     private val _contactPhone = MutableStateFlow("")
     val contactPhone: StateFlow<String> = _contactPhone
 
-    private val _orderConfirmedEvent = MutableSharedFlow<Unit>()
-    val orderConfirmedEvent: SharedFlow<Unit> = _orderConfirmedEvent
+    private val _isSubmitting = MutableStateFlow(false)
+    val isSubmitting: StateFlow<Boolean> = _isSubmitting
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage
+
+    private val _orderConfirmedEvent = MutableSharedFlow<Int>()
+    val orderConfirmedEvent: SharedFlow<Int> = _orderConfirmedEvent
+
+    private val _navigateToLoginEvent = MutableSharedFlow<Unit>()
+    val navigateToLoginEvent: SharedFlow<Unit> = _navigateToLoginEvent
 
     val canSubmit: StateFlow<Boolean> = combine(_contactName, _contactPhone) { name, phone ->
         name.isNotBlank() && phone.isNotBlank()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    init {
+        viewModelScope.launch {
+            if (authRepository.currentUser.value == null) {
+                _navigateToLoginEvent.emit(Unit)
+            }
+        }
+    }
 
     fun onDeliverySelected(option: DeliveryOption) {
         _selectedDelivery.value = option
@@ -77,16 +94,27 @@ class CheckoutViewModel @Inject constructor(
             val items = lineItems.first()
             if (items.isEmpty()) return@launch
 
-            val summary = OrderSummary(
-                orderNumber = Random.nextInt(10_000, 99_999),
-                itemCount = items.sumOf { it.quantity },
+            _isSubmitting.value = true
+            _errorMessage.value = null
+
+            orderRepository.placeOrder(
+                deliveryMethod = _selectedDelivery.value.name,
                 deliveryLabel = _selectedDelivery.value.title,
+                paymentMethod = _selectedPayment.value.name,
                 paymentLabel = _selectedPayment.value.title,
-                totalLei = items.sumOf { it.subtotalLei },
+                contactName = _contactName.value,
+                contactPhone = _contactPhone.value,
+                items = items,
             )
-            lastOrderHolder.set(summary)
-            cartRepository.clear()
-            _orderConfirmedEvent.emit(Unit)
+                .onSuccess { order ->
+                    cartRepository.clear()
+                    _orderConfirmedEvent.emit(order.id)
+                }
+                .onFailure {
+                    _errorMessage.value = "Не удалось отправить заявку — проверьте соединение и попробуйте снова"
+                }
+
+            _isSubmitting.value = false
         }
     }
 }

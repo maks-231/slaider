@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -22,3 +24,72 @@ class ProductOut(BaseModel):
     description: str | None
     image_url: str | None
     source_url: str
+
+
+class RegisterRequest(BaseModel):
+    name: str
+    email: str
+    phone: str
+    password: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str
+    phone: str
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    email: str
+    phone: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class OrderItemCreate(BaseModel):
+    product_id: str
+    quantity: int
+
+
+class OrderCreateRequest(BaseModel):
+    delivery_method: str
+    delivery_label: str
+    payment_method: str
+    payment_label: str
+    contact_name: str
+    contact_phone: str
+    items: list[OrderItemCreate]
+
+
+class OrderItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    product_id: str
+    title: str
+    price_lei: int
+    quantity: int
+
+
+class OrderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    status: str
+    delivery_label: str
+    payment_label: str
+    contact_name: str
+    contact_phone: str
+    total_lei: int
+    created_at: datetime
+    items: list[OrderItemOut]
