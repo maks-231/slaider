@@ -2,6 +2,7 @@ package md.slaider.app.data.local.catalog
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -11,6 +12,18 @@ interface CatalogDao {
     @Upsert
     suspend fun upsertCategories(categories: List<CategoryEntity>)
 
+    @Query("DELETE FROM categories")
+    suspend fun deleteAllCategories()
+
+    /** Full replace, not a plain upsert — otherwise categories removed from a fresh
+     * API response would linger in Room forever (same staleness bug as the backend
+     * scraper's merge-only upsert). */
+    @Transaction
+    suspend fun replaceCategories(categories: List<CategoryEntity>) {
+        deleteAllCategories()
+        upsertCategories(categories)
+    }
+
     @Query("SELECT * FROM categories ORDER BY title")
     fun observeCategories(): Flow<List<CategoryEntity>>
 
@@ -19,6 +32,17 @@ interface CatalogDao {
 
     @Upsert
     suspend fun upsertProduct(product: ProductEntity)
+
+    @Query("DELETE FROM products WHERE categoryId = :categoryId")
+    suspend fun deleteProductsByCategory(categoryId: String)
+
+    /** Full replace for a category's products — see replaceCategories() for why a plain
+     * upsert isn't enough. */
+    @Transaction
+    suspend fun replaceProductsForCategory(categoryId: String, products: List<ProductEntity>) {
+        deleteProductsByCategory(categoryId)
+        upsertProducts(products)
+    }
 
     @Query("SELECT * FROM products WHERE categoryId = :categoryId")
     fun observeProductsByCategory(categoryId: String): Flow<List<ProductEntity>>

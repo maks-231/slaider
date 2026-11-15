@@ -20,7 +20,7 @@ class CatalogRepository @Inject constructor(
 
     suspend fun refreshCategories() {
         val dtos = api.getCategories()
-        dao.upsertCategories(dtos.map { it.toEntity() })
+        dao.replaceCategories(dtos.map { it.toEntity() })
     }
 
     fun productsByCategory(categoryId: String): Flow<List<Product>> =
@@ -28,7 +28,7 @@ class CatalogRepository @Inject constructor(
 
     suspend fun refreshCategoryProducts(categoryId: String) {
         val dtos = api.getCategoryProducts(categoryId)
-        dao.upsertProducts(dtos.map { it.toEntity() })
+        dao.replaceProductsForCategory(categoryId, dtos.map { it.toEntity() })
     }
 
     fun product(productId: String): Flow<Product?> =
