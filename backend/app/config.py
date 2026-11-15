@@ -54,7 +54,12 @@ CATEGORY_MAP: dict[str, dict] = {
     "desktops": {
         "title": "Компьютеры",
         "icon": "DESKTOPS",
-        "paths": ["kompyutery-i-komplektuyuschie"],
+        # Was "kompyutery-i-komplektuyuschie" — that slug actually resolves to
+        # "Комплектующие к компьютерам" (RAM/HDD/motherboards/GPUs/etc, 1141
+        # products), not desktop PCs. The real desktop/all-in-one category is
+        # nested under it at this path (confirmed against a live DB dump from
+        # the client, 2026-11).
+        "paths": ["kompyutery-i-komplektuyuschie/kompyutery/monobloki"],
     },
     "networking": {
         "title": "Сети",
@@ -74,7 +79,11 @@ CATEGORY_MAP: dict[str, dict] = {
     "audio": {
         "title": "Аудиотехника",
         "icon": "AUDIO",
-        "paths": ["audio-tehnika-gadzhety/naushniki", "audio-tehnika-gadzhety/kolonki"],
+        "paths": [
+            "audio-tehnika-gadzhety/naushniki",
+            "audio-tehnika-gadzhety/naushniki/bluetooth",
+            "audio-tehnika-gadzhety/kolonki",
+        ],
     },
 }
 
