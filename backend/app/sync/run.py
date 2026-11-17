@@ -1,0 +1,120 @@
+"""Sync the catalog from the real CS-Cart database into catalog.db.
+
+Replaces app/scraper/run.py: instead of parsing HTML, reads directly from the
+client's slaider_cscart database (read-only) via app/sync/cscart_db.py.
+
+Usage: python -m app.sync.run
+"""
+
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
+
+from app.db import SessionLocal, engine
+from app.models import Base, Category, Product
+from app.sync.category_map import CATEGORY_ROOTS
+from app.sync.cscart_db import CscartSessionLocal
+from app.sync.queries import expand_category_roots, fetch_products_for_categories
+
+# Keeps the old app category titles/icons — only the product source changes.
+from app.config import CATEGORY_MAP
+
+_TRACKED_FIELDS = (
+    "brand",
+    "title",
+    "price_lei",
+    "availability",
+    "stock_quantity",
+    "description",
+    "image_url",
+    "source_url",
+    "is_active",
+)
+
+
+def _ensure_is_active_column(db) -> None:
+    try:
+        db.execute(text("ALTER TABLE products ADD COLUMN is_active BOOLEAN DEFAULT 1"))
+        db.commit()
+    except OperationalError:
+        # Column already exists — SQLite has no "ADD COLUMN IF NOT EXISTS".
+        db.rollback()
+
+
+def _differs(existing: Product, data: dict) -> bool:
+    return any(getattr(existing, field) != data[field] for field in _TRACKED_FIELDS)
+
+
+def run() -> None:
+    Base.metadata.create_all(engine)
+
+    db = SessionLocal()
+    cscart_db = CscartSessionLocal()
+
+    new_count = updated_count = unchanged_count = deactivated_count = 0
+
+    try:
+        _ensure_is_active_column(db)
+
+        for category_id, category_info in CATEGORY_MAP.items():
+            db.merge(
+                Category(
+                    id=category_id,
+                    title=category_info["title"],
+                    icon=category_info["icon"],
+                )
+            )
+        db.commit()
+
+        for category_id, roots in CATEGORY_ROOTS.items():
+            title = CATEGORY_MAP[category_id]["title"]
+            print(f"\n== {title} ({category_id}) ==")
+
+            real_category_ids = expand_category_roots(cscart_db, roots)
+            products = fetch_products_for_categories(cscart_db, real_category_ids)
+            print(f"  found {len(products)} products in {len(real_category_ids)} real categories")
+
+            seen_ids: set[str] = set()
+            for data in products:
+                data["category_id"] = category_id
+                data["is_active"] = True
+                seen_ids.add(data["id"])
+
+                existing = db.get(Product, data["id"])
+                if existing is None:
+                    db.add(Product(**data))
+                    new_count += 1
+                elif _differs(existing, data):
+                    db.merge(Product(**data))
+                    updated_count += 1
+                else:
+                    unchanged_count += 1
+
+            db.commit()
+
+            # Soft-delete: products that used to be in this category but
+            # weren't seen in this run (removed/disabled at the source).
+            # Never hard-delete — WishlistItem/OrderItem reference Product by id.
+            active_in_category = (
+                db.query(Product)
+                .filter(Product.category_id == category_id, Product.is_active == True)  # noqa: E712
+                .all()
+            )
+            for product in active_in_category:
+                if product.id not in seen_ids:
+                    product.is_active = False
+                    deactivated_count += 1
+            db.commit()
+
+        total_active = db.query(Product).filter(Product.is_active == True).count()  # noqa: E712
+        print(
+            f"\nDone. {new_count} new, {updated_count} updated, "
+            f"{unchanged_count} unchanged, {deactivated_count} deactivated. "
+            f"{total_active} active products in catalog.db"
+        )
+    finally:
+        db.close()
+        cscart_db.close()
+
+
+if __name__ == "__main__":
+    run()

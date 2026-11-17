@@ -28,6 +28,23 @@ USER_AGENT = "Mozilla/5.0 (compatible; SlaiderAppScraper/0.1; +https://slaider.m
 REQUEST_DELAY_SECONDS = 0.4
 REQUEST_TIMEOUT_SECONDS = 15.0
 
+# Direct read-only connection to the real CS-Cart MySQL database (replaces the
+# HTML scraper — see app/sync/). Defaults point at the local Docker test copy
+# (cscart-local) so `python -m app.sync.run` works out of the box on this dev
+# machine without a .env file. Real production credentials (if ever granted
+# by the client) go in .env, never hardcoded here.
+CSCART_DB_HOST = os.getenv("CSCART_DB_HOST", "127.0.0.1")
+CSCART_DB_PORT = int(os.getenv("CSCART_DB_PORT", "33061"))
+CSCART_DB_USER = os.getenv("CSCART_DB_USER", "slaider_cscart")
+CSCART_DB_PASSWORD = os.getenv("CSCART_DB_PASSWORD", "localdevpw")
+CSCART_DB_NAME = os.getenv("CSCART_DB_NAME", "slaider_cscart")
+
+# Base URL used to build product image links from the image_path stored in
+# cscart_images (e.g. "0000017847.jpeg" -> "{base}/images/detailed/1/0000017847.jpeg").
+# Defaults to the local test copy's web server; set to the real domain once
+# pointed at production.
+CSCART_PUBLIC_BASE_URL = os.getenv("CSCART_PUBLIC_BASE_URL", "http://localhost")
+
 # Safety net so a single huge real category (e.g. "компьютеры и
 # комплектующие" has 200+ products across all its sub-parts) can't make a
 # scrape run unbounded. Generous enough to give the app a real, varied

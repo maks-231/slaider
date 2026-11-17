@@ -194,7 +194,9 @@ def list_category_products(
     if db.get(Category, category_id) is None:
         raise HTTPException(status_code=404, detail="Category not found")
 
-    query = db.query(Product).filter(Product.category_id == category_id)
+    query = db.query(Product).filter(
+        Product.category_id == category_id, Product.is_active == True  # noqa: E712
+    )
     if brand:
         query = query.filter(Product.brand == brand)
     return query.all()
@@ -216,7 +218,11 @@ def get_related_products(product_id: str, db: Session = Depends(get_db)):
 
     return (
         db.query(Product)
-        .filter(Product.category_id == product.category_id, Product.id != product_id)
+        .filter(
+            Product.category_id == product.category_id,
+            Product.id != product_id,
+            Product.is_active == True,  # noqa: E712
+        )
         .limit(6)
         .all()
     )
@@ -225,4 +231,9 @@ def get_related_products(product_id: str, db: Session = Depends(get_db)):
 @app.get("/api/search", response_model=list[ProductOut])
 def search_products(q: str, db: Session = Depends(get_db)):
     needle = f"%{q.strip()}%"
-    return db.query(Product).filter(Product.title.ilike(needle)).limit(50).all()
+    return (
+        db.query(Product)
+        .filter(Product.title.ilike(needle), Product.is_active == True)  # noqa: E712
+        .limit(50)
+        .all()
+    )
