@@ -70,8 +70,7 @@ def fetch_products_for_categories(db: Session, category_ids: list[int]) -> list[
                 d.product AS title,
                 d.full_description,
                 d.short_description,
-                i.image_path,
-                p.company_id
+                i.image_path
             FROM cscart_products p
             JOIN cscart_product_descriptions d
                 ON d.product_id = p.product_id AND d.lang_code = 'ru'
@@ -94,8 +93,13 @@ def fetch_products_for_categories(db: Session, category_ids: list[int]) -> list[
     for row in rows:
         price_lei = int(row.price) if row.price else None
         description = _strip_html(row.full_description) or _strip_html(row.short_description)
+        # Always folder 0: cscart_products.company_id is 1 for every product on
+        # this install (single storefront, not actually multi-vendor), but the
+        # real uploaded image files live under the default company_id=0 folder
+        # regardless — confirmed every active product's image resolves there,
+        # while the "1" folder only has a partial, unreliable subset.
         image_url = (
-            f"{CSCART_PUBLIC_BASE_URL}/images/detailed/{row.company_id}/{row.image_path}"
+            f"{CSCART_PUBLIC_BASE_URL}/images/detailed/0/{row.image_path}"
             if row.image_path
             else None
         )
