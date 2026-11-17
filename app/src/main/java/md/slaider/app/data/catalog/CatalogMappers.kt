@@ -27,7 +27,6 @@ fun ProductDto.toEntity() = ProductEntity(
     stockQuantity = stockQuantity,
     description = description,
     imageUrl = imageUrl,
-    sourceUrl = sourceUrl,
 )
 
 fun ProductEntity.toDomain() = Product(

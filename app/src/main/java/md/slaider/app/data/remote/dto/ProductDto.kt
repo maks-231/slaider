@@ -14,5 +14,4 @@ data class ProductDto(
     @SerialName("stock_quantity") val stockQuantity: Int?,
     val description: String?,
     @SerialName("image_url") val imageUrl: String?,
-    @SerialName("source_url") val sourceUrl: String,
 )

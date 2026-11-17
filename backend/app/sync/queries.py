@@ -110,10 +110,6 @@ def fetch_products_for_categories(db: Session, category_ids: list[int]) -> list[
                 "stock_quantity": int(row.amount) if row.amount is not None else None,
                 "description": description,
                 "image_url": image_url,
-                "source_url": (
-                    "https://slaider.md/index.php?dispatch=products.view"
-                    f"&product_id={row.product_id}"
-                ),
             }
         )
 

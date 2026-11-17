@@ -23,7 +23,6 @@ class ProductOut(BaseModel):
     stock_quantity: int | None
     description: str | None
     image_url: str | None
-    source_url: str
 
 
 class RegisterRequest(BaseModel):

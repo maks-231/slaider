@@ -95,5 +95,4 @@ def parse_product(url: str, category_id: str) -> dict | None:
         "stock_quantity": None,  # the site never shows an exact quantity
         "description": _parse_description(soup),
         "image_url": _parse_image(soup),
-        "source_url": url,
     }

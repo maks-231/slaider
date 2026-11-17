@@ -26,7 +26,6 @@ _TRACKED_FIELDS = (
     "stock_quantity",
     "description",
     "image_url",
-    "source_url",
     "is_active",
 )
 

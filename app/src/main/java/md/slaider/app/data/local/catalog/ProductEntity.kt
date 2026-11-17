@@ -14,5 +14,4 @@ data class ProductEntity(
     val stockQuantity: Int?,
     val description: String?,
     val imageUrl: String?,
-    val sourceUrl: String,
 )
