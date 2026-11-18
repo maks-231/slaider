@@ -266,13 +266,22 @@ def orders_page(
   <table>
     <tr>{headers_html}</tr>
     <tr>{filter_cells}</tr>
-    <tr><td colspan="8" class="filters" style="text-align:right;">
-      <button form="searchForm" type="submit">Найти</button>
-    </td></tr>
     {"".join(rows)}
     {no_results_html}
   </table>
   <p style="text-align:right;margin-top:8px;"><a href="/admin/orders">Сбросить фильтры и сортировку</a></p>
+  <script>
+    const form = document.getElementById('searchForm');
+    const fields = document.querySelectorAll('[form="searchForm"]');
+    let debounceTimer;
+    fields.forEach((el) => {{
+      const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(eventName, () => {{
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => form.submit(), eventName === 'change' ? 0 : 400);
+      }});
+    }});
+  </script>
 </body></html>"""
 
 
