@@ -10,15 +10,17 @@ with a fixed "admin" subject instead of a real User id.
 
 from datetime import datetime, timedelta, timezone
 from html import escape
+from urllib.parse import quote
 
 import jwt
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy import String, cast, or_
 from sqlalchemy.orm import Session
 
 from app.config import ADMIN_PASSWORD, JWT_ALGORITHM, JWT_SECRET_KEY
 from app.db import get_db
-from app.models import Order
+from app.models import Order, OrderItem
 
 router = APIRouter(prefix="/admin")
 
@@ -26,18 +28,33 @@ _COOKIE_NAME = "admin_session"
 _SESSION_MINUTES = 60 * 12  # 12 hours — re-login once a day is fine for this tool
 _STATUSES = ["PENDING", "DELIVERED", "CANCELLED"]
 
+# column key -> (header label, sortable Order column, search param name)
+_COLUMNS = [
+    ("id", "№", Order.id, "q_id"),
+    ("created_at", "Дата", Order.created_at, None),
+    ("contact_name", "Клиент", Order.contact_name, "q_client"),
+    (None, "Товары", None, "q_items"),
+    ("delivery_label", "Доставка", Order.delivery_label, "q_delivery"),
+    ("payment_label", "Оплата", Order.payment_label, "q_payment"),
+    ("total_lei", "Сумма", Order.total_lei, None),
+    ("status", "Статус", Order.status, "q_status"),
+]
+
 _PAGE_STYLE = """
   body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f4f5f7;margin:0;padding:24px;color:#111;}
   table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;}
   th,td{padding:10px 12px;border-bottom:1px solid #eee;text-align:left;font-size:14px;vertical-align:top;}
   th{background:#2563EB;color:#fff;font-weight:600;}
+  th a{color:#fff;text-decoration:none;white-space:nowrap;}
+  td.filters{background:#f8f9fb;padding:6px 8px;}
+  td.filters input,td.filters select{width:100%;box-sizing:border-box;padding:5px 6px;font-size:13px;}
   select{padding:4px 6px;}
   button{padding:5px 12px;border:none;border-radius:6px;background:#2563EB;color:#fff;cursor:pointer;}
   input[type=password]{padding:8px;width:240px;}
   .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
   a{color:#2563EB;}
-  #toast{position:fixed;top:20px;right:20px;background:#16a34a;color:#fff;padding:12px 18px;
-    border-radius:8px;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.15);
+  #toast{position:fixed;top:20px;right:20px;max-width:360px;background:#16a34a;color:#fff;padding:12px 18px;
+    border-radius:8px;font-size:14px;line-height:1.5;box-shadow:0 4px 12px rgba(0,0,0,.15);
     opacity:0;transform:translateY(-8px);transition:opacity .2s,transform .2s;}
   #toast.show{opacity:1;transform:translateY(0);}
 """
@@ -47,14 +64,20 @@ _TOAST_SCRIPT = """
   const t = document.getElementById('toast');
   if (t) {
     requestAnimationFrame(() => t.classList.add('show'));
-    setTimeout(() => t.classList.remove('show'), 2500);
+    setTimeout(() => t.classList.remove('show'), 4000);
   }
 </script>
 """
 
 
 def _toast_html(message: str) -> str:
-    return f'<div id="toast">{escape(message)}</div>{_TOAST_SCRIPT}'
+    return f'<div id="toast">{message}</div>{_TOAST_SCRIPT}'
+
+
+def _build_query(params: dict, **overrides) -> str:
+    merged = {**params, **overrides}
+    parts = [f"{quote(k)}={quote(str(v))}" for k, v in merged.items() if v not in (None, "")]
+    return "&".join(parts)
 
 
 def _make_admin_session_token() -> str:
@@ -118,19 +141,81 @@ def logout():
 
 
 @router.get("/orders", response_class=HTMLResponse)
-def orders_page(request: Request, saved: int | None = None, db: Session = Depends(get_db)):
+def orders_page(
+    request: Request,
+    saved: int | None = None,
+    sort: str = "created_at",
+    dir: str = "desc",
+    q_id: str = "",
+    q_client: str = "",
+    q_items: str = "",
+    q_delivery: str = "",
+    q_payment: str = "",
+    q_status: str = "",
+    db: Session = Depends(get_db),
+):
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
 
-    orders = db.query(Order).order_by(Order.created_at.desc()).all()
+    query = db.query(Order)
+
+    if q_id:
+        query = query.filter(cast(Order.id, String).like(f"%{q_id}%"))
+    if q_client:
+        like = f"%{q_client}%"
+        query = query.filter(or_(Order.contact_name.ilike(like), Order.contact_phone.ilike(like)))
+    if q_items:
+        query = query.filter(Order.items.any(OrderItem.title.ilike(f"%{q_items}%")))
+    if q_delivery:
+        query = query.filter(Order.delivery_label.ilike(f"%{q_delivery}%"))
+    if q_payment:
+        query = query.filter(Order.payment_label.ilike(f"%{q_payment}%"))
+    if q_status:
+        query = query.filter(Order.status == q_status)
+
+    sortable = {key: col for key, _, col, _ in _COLUMNS if key is not None}
+    sort_col = sortable.get(sort, Order.created_at)
+    dir = "asc" if dir == "asc" else "desc"
+    order_expr = sort_col.asc() if dir == "asc" else sort_col.desc()
+    orders = query.order_by(order_expr).all()
+
+    current_params = {
+        "q_id": q_id, "q_client": q_client, "q_items": q_items,
+        "q_delivery": q_delivery, "q_payment": q_payment, "q_status": q_status,
+        "sort": sort, "dir": dir,
+    }
+
+    def _header_cell(key, label):
+        if key is None:
+            return f"<th>{label}</th>"
+        next_dir = "asc" if (sort == key and dir == "desc") else "desc"
+        arrow = (" ▲" if dir == "asc" else " ▼") if sort == key else ""
+        qs = _build_query(current_params, sort=key, dir=next_dir)
+        return f'<th><a href="/admin/orders?{qs}">{label}{arrow}</a></th>'
+
+    headers_html = "".join(_header_cell(key, label) for key, label, _, _ in _COLUMNS)
+
+    status_options = "".join(
+        f'<option value="{s}"{" selected" if s == q_status else ""}>{s}</option>' for s in _STATUSES
+    )
+    filter_cells = f"""
+      <td class="filters"><input form="searchForm" name="q_id" value="{escape(q_id)}"></td>
+      <td class="filters"></td>
+      <td class="filters"><input form="searchForm" name="q_client" value="{escape(q_client)}" placeholder="имя/телефон"></td>
+      <td class="filters"><input form="searchForm" name="q_items" value="{escape(q_items)}" placeholder="товар"></td>
+      <td class="filters"><input form="searchForm" name="q_delivery" value="{escape(q_delivery)}"></td>
+      <td class="filters"><input form="searchForm" name="q_payment" value="{escape(q_payment)}"></td>
+      <td class="filters"></td>
+      <td class="filters">
+        <select form="searchForm" name="q_status"><option value="">Все</option>{status_options}</select>
+      </td>
+    """
 
     rows = []
     for order in orders:
-        items_html = "<br>".join(
-            f"{escape(item.title)} ×{item.quantity}" for item in order.items
-        )
-        options_html = "".join(
+        items_html = "<br>".join(f"{escape(item.title)} ×{item.quantity}" for item in order.items)
+        order_options_html = "".join(
             f'<option value="{s}"{" selected" if s == order.status else ""}>{s}</option>'
             for s in _STATUSES
         )
@@ -145,13 +230,26 @@ def orders_page(request: Request, saved: int | None = None, db: Session = Depend
           <td>{order.total_lei} Lei</td>
           <td>
             <form method="post" action="/admin/orders/{order.id}/status" style="display:flex;gap:6px;">
-              <select name="status">{options_html}</select>
+              <select name="status">{order_options_html}</select>
               <button type="submit">Сохранить</button>
             </form>
           </td>
         </tr>""")
 
-    toast = _toast_html(f"Заказ №{saved} обновлён") if saved is not None else ""
+    toast = ""
+    if saved is not None:
+        saved_order = next((o for o in orders if o.id == saved), None)
+        if saved_order is not None:
+            toast = _toast_html(
+                f"Заказ №{saved_order.id} обновлён<br>"
+                f"Клиент: {escape(saved_order.contact_name)}<br>"
+                f"Статус: {saved_order.status} · Сумма: {saved_order.total_lei} Lei"
+            )
+
+    no_results_html = (
+        '<tr><td colspan="8" style="text-align:center;color:#888;padding:24px;">Ничего не найдено</td></tr>'
+        if not orders else ""
+    )
 
     return f"""\
 <!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — заказы</title>
@@ -161,13 +259,20 @@ def orders_page(request: Request, saved: int | None = None, db: Session = Depend
     <h2>Заказы ({len(orders)})</h2>
     <a href="/admin/logout">Выйти</a>
   </div>
+  <form id="searchForm" method="get" action="/admin/orders">
+    <input type="hidden" name="sort" value="{escape(sort)}">
+    <input type="hidden" name="dir" value="{escape(dir)}">
+  </form>
   <table>
-    <tr>
-      <th>№</th><th>Дата</th><th>Клиент</th><th>Товары</th>
-      <th>Доставка</th><th>Оплата</th><th>Сумма</th><th>Статус</th>
-    </tr>
+    <tr>{headers_html}</tr>
+    <tr>{filter_cells}</tr>
+    <tr><td colspan="8" class="filters" style="text-align:right;">
+      <button form="searchForm" type="submit">Найти</button>
+    </td></tr>
     {"".join(rows)}
+    {no_results_html}
   </table>
+  <p style="text-align:right;margin-top:8px;"><a href="/admin/orders">Сбросить фильтры и сортировку</a></p>
 </body></html>"""
 
 
