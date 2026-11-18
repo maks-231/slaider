@@ -54,6 +54,8 @@ class OrderRepository @Inject constructor(
         paymentLabel: String,
         contactName: String,
         contactPhone: String,
+        deliveryAddress: String?,
+        clarifyAddressWithOperator: Boolean,
         items: List<CartLineItem>,
     ): Result<Order> =
         runCatching {
@@ -64,6 +66,8 @@ class OrderRepository @Inject constructor(
                 paymentLabel = paymentLabel,
                 contactName = contactName,
                 contactPhone = contactPhone,
+                deliveryAddress = deliveryAddress,
+                clarifyAddressWithOperator = clarifyAddressWithOperator,
                 items = items.map { OrderItemCreateDto(productId = it.product.id, quantity = it.quantity) },
             )
             val order = api.createOrder(request).toDomain()

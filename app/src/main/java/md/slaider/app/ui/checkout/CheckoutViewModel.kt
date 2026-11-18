@@ -50,6 +50,14 @@ class CheckoutViewModel @Inject constructor(
     private val _contactPhone = MutableStateFlow("")
     val contactPhone: StateFlow<String> = _contactPhone
 
+    private val _deliveryAddress = MutableStateFlow("")
+    val deliveryAddress: StateFlow<String> = _deliveryAddress
+
+    // Deliberately not part of canSubmit — the address is optional, this
+    // checkbox just lets a customer skip typing it in favor of a phone call.
+    private val _clarifyAddressWithOperator = MutableStateFlow(false)
+    val clarifyAddressWithOperator: StateFlow<Boolean> = _clarifyAddressWithOperator
+
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting
 
@@ -96,6 +104,14 @@ class CheckoutViewModel @Inject constructor(
         _contactPhone.value = value
     }
 
+    fun onDeliveryAddressChange(value: String) {
+        _deliveryAddress.value = value
+    }
+
+    fun onClarifyAddressWithOperatorChange(value: Boolean) {
+        _clarifyAddressWithOperator.value = value
+    }
+
     fun confirmOrder() {
         viewModelScope.launch {
             val items = lineItems.first()
@@ -111,6 +127,8 @@ class CheckoutViewModel @Inject constructor(
                 paymentLabel = _selectedPayment.value.title,
                 contactName = _contactName.value,
                 contactPhone = _contactPhone.value,
+                deliveryAddress = _deliveryAddress.value.trim().ifBlank { null },
+                clarifyAddressWithOperator = _clarifyAddressWithOperator.value,
                 items = items,
             )
                 .onSuccess { order ->

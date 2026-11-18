@@ -49,6 +49,9 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, index=True)
     phone: Mapped[str] = mapped_column(String)
     password_hash: Mapped[str] = mapped_column(String)
+    # Soft-delete, same convention as Product.is_active — WishlistItem/Order
+    # reference a user by id, so deactivating must not remove the row.
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )
@@ -76,6 +79,12 @@ class Order(Base):
     payment_label: Mapped[str] = mapped_column(String)
     contact_name: Mapped[str] = mapped_column(String)
     contact_phone: Mapped[str] = mapped_column(String)
+    # Optional — the Figma checkout flow never had a street-address input
+    # (self-pickup has a fixed address, delivery details were meant to be
+    # worked out by phone). Kept optional rather than required so a customer
+    # who'd rather just tick "clarify with operator" isn't blocked.
+    delivery_address: Mapped[str | None] = mapped_column(String, nullable=True)
+    clarify_address_with_operator: Mapped[bool] = mapped_column(Boolean, default=False)
     total_lei: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)

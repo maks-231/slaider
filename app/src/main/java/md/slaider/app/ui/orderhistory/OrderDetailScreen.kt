@@ -67,12 +67,21 @@ fun OrderDetailScreen(
 
         SectionTitle("Доставка и оплата")
         SummaryRow("Способ получения", current.deliveryLabel)
+        addressText(current)?.let { SummaryRow("Адрес", it) }
         SummaryRow("Способ оплаты", current.paymentLabel)
         SummaryRow("Контакт", "${current.contactName}, ${current.contactPhone}")
         SummaryRow("Итого", formatLei(current.totalLei))
 
         Spacer(Modifier.height(24.dp))
     }
+}
+
+private fun addressText(order: Order): String? = when {
+    order.deliveryAddress != null && order.clarifyAddressWithOperator ->
+        "${order.deliveryAddress} (уточнит оператор)"
+    order.deliveryAddress != null -> order.deliveryAddress
+    order.clarifyAddressWithOperator -> "Уточнит оператор по телефону"
+    else -> null
 }
 
 @Composable

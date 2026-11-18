@@ -15,12 +15,12 @@ from urllib.parse import quote
 import jwt
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import String, cast, or_
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session
 
 from app.config import ADMIN_PASSWORD, JWT_ALGORITHM, JWT_SECRET_KEY
 from app.db import get_db
-from app.models import Order, OrderItem
+from app.models import Order, OrderItem, User
 
 router = APIRouter(prefix="/admin")
 
@@ -76,6 +76,15 @@ _TOAST_SCRIPT = """
 
 def _toast_html(message: str) -> str:
     return f'<div id="toast">{message}</div>{_TOAST_SCRIPT}'
+
+
+def _admin_nav(active: str) -> str:
+    links = [("orders", "/admin/orders", "Заказы"), ("users", "/admin/users", "Пользователи")]
+    items = "".join(
+        f'<a href="{href}" style="margin-right:16px;{"font-weight:700;" if key == active else ""}">{label}</a>'
+        for key, href, label in links
+    )
+    return f'<div style="margin-bottom:4px;">{items}</div>'
 
 
 def _build_query(params: dict, **overrides) -> str:
@@ -238,13 +247,18 @@ def orders_page(
             f'<option value="{s}"{" selected" if s == order.status else ""}>{s}</option>'
             for s in _STATUSES
         )
+        delivery_html = escape(order.delivery_label)
+        if order.delivery_address:
+            delivery_html += f'<br><span style="color:#888;font-size:12px;">{escape(order.delivery_address)}</span>'
+        if order.clarify_address_with_operator:
+            delivery_html += '<br><span style="color:#2563EB;font-size:12px;">Уточнить адрес по телефону</span>'
         rows.append(f"""
         <tr>
           <td>№{order.id}</td>
           <td>{order.created_at.strftime("%Y-%m-%d %H:%M")}</td>
           <td>{escape(order.contact_name)}<br><a href="tel:{escape(order.contact_phone)}">{escape(order.contact_phone)}</a></td>
           <td>{items_html}</td>
-          <td>{escape(order.delivery_label)}</td>
+          <td>{delivery_html}</td>
           <td>{escape(order.payment_label)}</td>
           <td>{order.total_lei} Lei</td>
           <td>
@@ -301,7 +315,10 @@ def orders_page(
 <style>{_PAGE_STYLE}</style></head><body>
   {toast}
   <div class="top">
-    <h2>Заказы (<span id="orderCount">{total_count}</span>)</h2>
+    <div>
+      {_admin_nav("orders")}
+      <h2>Заказы (<span id="orderCount">{total_count}</span>)</h2>
+    </div>
     <a href="/admin/logout">Выйти</a>
   </div>
   <form id="searchForm" method="get" action="/admin/orders">
@@ -377,3 +394,239 @@ def update_status(order_id: int, request: Request, status: str = Form(...), db: 
         db.commit()
 
     return RedirectResponse(url=f"/admin/orders?saved={order_id}", status_code=303)
+
+
+# column key -> (header label, sortable User column, search param name)
+_USER_COLUMNS = [
+    ("created_at", "Дата регистрации", User.created_at, None),
+    ("name", "Имя", User.name, "q_name"),
+    ("email", "Email", User.email, "q_email"),
+    ("phone", "Телефон", User.phone, "q_phone"),
+    (None, "Заказов", None, None),
+    ("is_active", "Статус", User.is_active, "q_status"),
+    (None, "Действие", None, None),
+]
+
+
+@router.get("/users", response_class=HTMLResponse)
+def users_page(
+    request: Request,
+    saved: str | None = None,
+    sort: str = "created_at",
+    dir: str = "desc",
+    q_name: str = "",
+    q_email: str = "",
+    q_phone: str = "",
+    q_status: str = "",
+    page: int = 1,
+    page_size: int = _DEFAULT_PAGE_SIZE,
+    db: Session = Depends(get_db),
+):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    # Orders-per-user, joined in rather than counted per-row — same reasoning
+    # as any N+1 avoidance: one query beats one-per-user on a page of 100.
+    order_counts = (
+        db.query(Order.user_id, func.count(Order.id).label("order_count"))
+        .group_by(Order.user_id)
+        .subquery()
+    )
+    query = db.query(User, order_counts.c.order_count).outerjoin(
+        order_counts, order_counts.c.user_id == User.id
+    )
+
+    if q_name:
+        query = query.filter(User.name.ilike(f"%{q_name}%"))
+    if q_email:
+        query = query.filter(User.email.ilike(f"%{q_email}%"))
+    if q_phone:
+        query = query.filter(User.phone.ilike(f"%{q_phone}%"))
+    if q_status == "active":
+        query = query.filter(User.is_active == True)  # noqa: E712
+    elif q_status == "inactive":
+        query = query.filter(User.is_active == False)  # noqa: E712
+
+    sortable = {key: col for key, _, col, _ in _USER_COLUMNS if key is not None}
+    sort_col = sortable.get(sort, User.created_at)
+    dir = "asc" if dir == "asc" else "desc"
+    order_expr = sort_col.asc() if dir == "asc" else sort_col.desc()
+
+    if page_size not in _PAGE_SIZES:
+        page_size = _DEFAULT_PAGE_SIZE
+    total_count = query.count()
+    total_pages = max(1, -(-total_count // page_size))
+    page = max(1, min(page, total_pages))
+
+    rows_raw = (
+        query.order_by(order_expr).offset((page - 1) * page_size).limit(page_size).all()
+    )
+
+    shown_from = (page - 1) * page_size + 1 if total_count else 0
+    shown_to = min(page * page_size, total_count)
+
+    current_params = {
+        "q_name": q_name, "q_email": q_email, "q_phone": q_phone, "q_status": q_status,
+        "sort": sort, "dir": dir, "page_size": page_size,
+    }
+
+    def _header_cell(key, label):
+        if key is None:
+            return f"<th>{label}</th>"
+        next_dir = "asc" if (sort == key and dir == "desc") else "desc"
+        arrow = (" ▲" if dir == "asc" else " ▼") if sort == key else ""
+        qs = _build_query(current_params, sort=key, dir=next_dir)
+        return f'<th><a href="/admin/users?{qs}">{label}{arrow}</a></th>'
+
+    headers_html = "".join(_header_cell(key, label) for key, label, _, _ in _USER_COLUMNS)
+
+    status_options = "".join(
+        f'<option value="{v}"{" selected" if v == q_status else ""}>{label}</option>'
+        for v, label in (("", "Все"), ("active", "Активен"), ("inactive", "Деактивирован"))
+    )
+    filter_cells = f"""
+      <td class="filters"></td>
+      <td class="filters"><input form="searchForm" name="q_name" value="{escape(q_name)}"></td>
+      <td class="filters"><input form="searchForm" name="q_email" value="{escape(q_email)}"></td>
+      <td class="filters"><input form="searchForm" name="q_phone" value="{escape(q_phone)}"></td>
+      <td class="filters"></td>
+      <td class="filters">
+        <select form="searchForm" name="q_status">{status_options}</select>
+      </td>
+      <td class="filters"></td>
+    """
+
+    rows = []
+    for user, order_count in rows_raw:
+        status_label = "Активен" if user.is_active else "Деактивирован"
+        status_color = "#16a34a" if user.is_active else "#c0392b"
+        toggle_label = "Деактивировать" if user.is_active else "Активировать"
+        rows.append(f"""
+        <tr>
+          <td>{user.created_at.strftime("%Y-%m-%d %H:%M")}</td>
+          <td>{escape(user.name)}</td>
+          <td>{escape(user.email)}</td>
+          <td><a href="tel:{escape(user.phone)}">{escape(user.phone)}</a></td>
+          <td>{order_count or 0}</td>
+          <td style="color:{status_color};font-weight:600;">{status_label}</td>
+          <td>
+            <form method="post" action="/admin/users/{user.id}/toggle-active">
+              <button type="submit">{toggle_label}</button>
+            </form>
+          </td>
+        </tr>""")
+
+    toast = ""
+    if saved is not None:
+        saved_user = next((u for u, _ in rows_raw if u.id == saved), None)
+        if saved_user is not None:
+            toast = _toast_html(
+                f"Пользователь {escape(saved_user.name)} ({escape(saved_user.email)})<br>"
+                f"Статус: {'Активен' if saved_user.is_active else 'Деактивирован'}"
+            )
+
+    no_results_html = (
+        '<tr><td colspan="7" style="text-align:center;color:#888;padding:24px;">Ничего не найдено</td></tr>'
+        if not rows_raw else ""
+    )
+
+    def _page_link(target_page, label):
+        disabled = target_page < 1 or target_page > total_pages or target_page == page
+        if disabled:
+            return f'<span style="color:#bbb;padding:4px 10px;">{label}</span>'
+        qs = _build_query(current_params, page=target_page)
+        return f'<a href="/admin/users?{qs}" style="padding:4px 10px;">{label}</a>'
+
+    page_size_options = "".join(
+        f'<option value="{s}"{" selected" if s == page_size else ""}>{s} на странице</option>'
+        for s in _PAGE_SIZES
+    )
+    footer_html = f"""
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:14px;color:#555;flex-wrap:wrap;gap:8px;">
+        <div>Показано {shown_from}–{shown_to} из {total_count}</div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          {_page_link(page - 1, "← Пред.")}
+          <span style="padding:0 8px;">Стр. {page} из {total_pages}</span>
+          {_page_link(page + 1, "След. →")}
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <select form="searchForm" name="page_size">{page_size_options}</select>
+          <a class="btn" href="/admin/users">Сбросить фильтры</a>
+        </div>
+      </div>
+    """
+
+    return f"""\
+<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — пользователи</title>
+<style>{_PAGE_STYLE}</style></head><body>
+  {toast}
+  <div class="top">
+    <div>
+      {_admin_nav("users")}
+      <h2>Пользователи (<span id="userCount">{total_count}</span>)</h2>
+    </div>
+    <a href="/admin/logout">Выйти</a>
+  </div>
+  <form id="searchForm" method="get" action="/admin/users">
+    <input type="hidden" name="sort" value="{escape(sort)}">
+    <input type="hidden" name="dir" value="{escape(dir)}">
+  </form>
+  <table>
+    <thead>
+      <tr id="headerRow">{headers_html}</tr>
+      <tr>{filter_cells}</tr>
+    </thead>
+    <tbody id="resultsBody">
+      {"".join(rows)}
+      {no_results_html}
+    </tbody>
+  </table>
+  <div id="paginationBar">{footer_html}</div>
+  <script>
+    const form = document.getElementById('searchForm');
+    let debounceTimer;
+
+    function applyFilters() {{
+      const params = new URLSearchParams(new FormData(form));
+      const url = '/admin/users?' + params.toString();
+      fetch(url)
+        .then((r) => r.text())
+        .then((html) => {{
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          document.getElementById('headerRow').innerHTML = doc.getElementById('headerRow').innerHTML;
+          document.getElementById('resultsBody').innerHTML = doc.getElementById('resultsBody').innerHTML;
+          document.getElementById('userCount').textContent = doc.getElementById('userCount').textContent;
+          document.getElementById('paginationBar').innerHTML = doc.getElementById('paginationBar').innerHTML;
+          history.replaceState(null, '', url);
+        }});
+    }}
+
+    document.addEventListener('input', (e) => {{
+      if (e.target.matches('[form="searchForm"]') && e.target.tagName !== 'SELECT') {{
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(applyFilters, 400);
+      }}
+    }});
+    document.addEventListener('change', (e) => {{
+      if (e.target.matches('[form="searchForm"]')) {{
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(applyFilters, 0);
+      }}
+    }});
+  </script>
+</body></html>"""
+
+
+@router.post("/users/{user_id}/toggle-active")
+def toggle_user_active(user_id: str, request: Request, db: Session = Depends(get_db)):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    user = db.get(User, user_id)
+    if user is not None:
+        user.is_active = not user.is_active
+        db.commit()
+
+    return RedirectResponse(url=f"/admin/users?saved={user_id}", status_code=303)

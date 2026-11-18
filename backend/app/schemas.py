@@ -68,6 +68,8 @@ class OrderCreateRequest(BaseModel):
     payment_label: str
     contact_name: str
     contact_phone: str
+    delivery_address: str | None = None
+    clarify_address_with_operator: bool = False
     items: list[OrderItemCreate]
 
 
@@ -89,6 +91,8 @@ class OrderOut(BaseModel):
     payment_label: str
     contact_name: str
     contact_phone: str
+    delivery_address: str | None
+    clarify_address_with_operator: bool
     total_lei: int
     created_at: datetime
     items: list[OrderItemOut]

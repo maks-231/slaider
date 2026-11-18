@@ -17,6 +17,8 @@ data class OrderCreateRequestDto(
     @SerialName("payment_label") val paymentLabel: String,
     @SerialName("contact_name") val contactName: String,
     @SerialName("contact_phone") val contactPhone: String,
+    @SerialName("delivery_address") val deliveryAddress: String?,
+    @SerialName("clarify_address_with_operator") val clarifyAddressWithOperator: Boolean,
     val items: List<OrderItemCreateDto>,
 )
 
@@ -36,6 +38,8 @@ data class OrderOutDto(
     @SerialName("payment_label") val paymentLabel: String,
     @SerialName("contact_name") val contactName: String,
     @SerialName("contact_phone") val contactPhone: String,
+    @SerialName("delivery_address") val deliveryAddress: String?,
+    @SerialName("clarify_address_with_operator") val clarifyAddressWithOperator: Boolean,
     @SerialName("total_lei") val totalLei: Int,
     @SerialName("created_at") val createdAt: String,
     val items: List<OrderItemOutDto>,

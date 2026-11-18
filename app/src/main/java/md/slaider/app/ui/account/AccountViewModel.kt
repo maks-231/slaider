@@ -32,6 +32,15 @@ class AccountViewModel @Inject constructor(
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving
 
+    private val _showDeleteAccountConfirm = MutableStateFlow(false)
+    val showDeleteAccountConfirm: StateFlow<Boolean> = _showDeleteAccountConfirm
+
+    private val _isDeletingAccount = MutableStateFlow(false)
+    val isDeletingAccount: StateFlow<Boolean> = _isDeletingAccount
+
+    private val _deleteAccountError = MutableStateFlow<String?>(null)
+    val deleteAccountError: StateFlow<String?> = _deleteAccountError
+
     fun startEditing() {
         val user = currentUser.value ?: return
         _editName.value = user.name
@@ -62,5 +71,26 @@ class AccountViewModel @Inject constructor(
 
     fun logout() {
         viewModelScope.launch { authRepository.logout() }
+    }
+
+    fun onDeleteAccountClick() {
+        _deleteAccountError.value = null
+        _showDeleteAccountConfirm.value = true
+    }
+
+    fun dismissDeleteAccountConfirm() {
+        _showDeleteAccountConfirm.value = false
+    }
+
+    fun confirmDeleteAccount() {
+        viewModelScope.launch {
+            _isDeletingAccount.value = true
+            authRepository.deactivateAccount()
+                .onSuccess { _showDeleteAccountConfirm.value = false }
+                .onFailure {
+                    _deleteAccountError.value = "Не удалось удалить аккаунт — проверьте соединение и попробуйте снова"
+                }
+            _isDeletingAccount.value = false
+        }
     }
 }

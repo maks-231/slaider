@@ -32,6 +32,12 @@ def _build_plain_text(order: Order) -> str:
         "",
         f"Клиент: {order.contact_name} ({order.contact_phone})",
         f"Доставка: {order.delivery_label}",
+    ]
+    if order.delivery_address:
+        lines.append(f"Адрес: {order.delivery_address}")
+    if order.clarify_address_with_operator:
+        lines.append("Адрес нужно уточнить у клиента по телефону")
+    lines += [
         f"Оплата: {order.payment_label}",
         "",
         "Товары:",
@@ -61,6 +67,20 @@ def _build_html(order: Order) -> str:
 
     rows = "".join(_row(item) for item in order.items)
 
+    address_row = ""
+    if order.delivery_address:
+        address_row = f"""
+            <tr>
+              <td style="color:#888;padding:4px 0;">Адрес</td>
+              <td style="color:#111;">{escape(order.delivery_address)}</td>
+            </tr>"""
+    if order.clarify_address_with_operator:
+        address_row += f"""
+            <tr>
+              <td style="color:#888;padding:4px 0;"></td>
+              <td style="color:{_ACCENT};font-weight:600;">Уточнить адрес у клиента по телефону</td>
+            </tr>"""
+
     return f"""\
 <!doctype html>
 <html>
@@ -85,7 +105,7 @@ def _build_html(order: Order) -> str:
             <tr>
               <td style="color:#888;padding:4px 0;">Доставка</td>
               <td style="color:#111;">{escape(order.delivery_label)}</td>
-            </tr>
+            </tr>{address_row}
             <tr>
               <td style="color:#888;padding:4px 0;">Оплата</td>
               <td style="color:#111;">{escape(order.payment_label)}</td>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,8 @@ fun CheckoutScreen(
     val selectedPayment by viewModel.selectedPayment.collectAsState()
     val contactName by viewModel.contactName.collectAsState()
     val contactPhone by viewModel.contactPhone.collectAsState()
+    val deliveryAddress by viewModel.deliveryAddress.collectAsState()
+    val clarifyAddressWithOperator by viewModel.clarifyAddressWithOperator.collectAsState()
     val canSubmit by viewModel.canSubmit.collectAsState()
     val isSubmitting by viewModel.isSubmitting.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
@@ -83,6 +86,30 @@ fun CheckoutScreen(
                     selected = option == selectedPayment,
                     onClick = { viewModel.onPaymentSelected(option) },
                 )
+            }
+
+            if (selectedDelivery != DeliveryOption.PICKUP) {
+                SectionTitle("Адрес доставки")
+                OutlinedTextField(
+                    value = deliveryAddress,
+                    onValueChange = viewModel::onDeliveryAddressChange,
+                    label = { Text("Адрес (необязательно)") },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                ) {
+                    Checkbox(
+                        checked = clarifyAddressWithOperator,
+                        onCheckedChange = viewModel::onClarifyAddressWithOperatorChange,
+                    )
+                    Text(
+                        "Уточню адрес у оператора по телефону",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SlaiderTextSecondary,
+                    )
+                }
             }
 
             SectionTitle("Контактные данные")

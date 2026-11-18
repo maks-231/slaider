@@ -19,6 +19,8 @@ data class Order(
     val paymentLabel: String,
     val contactName: String,
     val contactPhone: String,
+    val deliveryAddress: String?,
+    val clarifyAddressWithOperator: Boolean,
     val totalLei: Int,
     val createdAt: String,
     val items: List<OrderLineItem>,

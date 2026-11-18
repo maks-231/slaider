@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -117,6 +118,9 @@ private fun LoggedInContent(
     val editName by viewModel.editName.collectAsState()
     val editPhone by viewModel.editPhone.collectAsState()
     val isSaving by viewModel.isSaving.collectAsState()
+    val showDeleteAccountConfirm by viewModel.showDeleteAccountConfirm.collectAsState()
+    val isDeletingAccount by viewModel.isDeletingAccount.collectAsState()
+    val deleteAccountError by viewModel.deleteAccountError.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Text(
@@ -169,6 +173,39 @@ private fun LoggedInContent(
         TextButton(onClick = viewModel::logout) {
             Text("Выйти", color = MaterialTheme.colorScheme.error)
         }
+        TextButton(onClick = viewModel::onDeleteAccountClick) {
+            Text("Удалить аккаунт", color = MaterialTheme.colorScheme.error)
+        }
+    }
+
+    if (showDeleteAccountConfirm) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDeleteAccountConfirm,
+            title = { Text("Удалить аккаунт?") },
+            text = {
+                Column {
+                    Text("Вы потеряете доступ к истории заказов и отложенным товарам. Это действие нельзя отменить самостоятельно.")
+                    if (deleteAccountError != null) {
+                        Text(
+                            text = deleteAccountError ?: "",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmDeleteAccount, enabled = !isDeletingAccount) {
+                    Text(if (isDeletingAccount) "Удаление..." else "Удалить", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissDeleteAccountConfirm, enabled = !isDeletingAccount) {
+                    Text("Отмена")
+                }
+            },
+        )
     }
 }
 

@@ -53,7 +53,7 @@ def get_current_user(
         raise unauthorized
 
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or not user.is_active:
         raise unauthorized
 
     return user

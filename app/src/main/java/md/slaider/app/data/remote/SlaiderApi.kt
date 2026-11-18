@@ -43,6 +43,9 @@ interface SlaiderApi {
     @PUT("api/auth/me")
     suspend fun updateProfile(@Body request: ProfileUpdateRequestDto): UserDto
 
+    @DELETE("api/auth/me")
+    suspend fun deactivateAccount()
+
     @GET("api/wishlist")
     suspend fun getWishlist(): List<ProductDto>
 

@@ -1,10 +1,12 @@
 import uuid
 
 from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.admin import router as admin_router
-from app.db import engine, get_db
+from app.db import SessionLocal, engine, get_db
 from app.models import Base, Category, Order, OrderItem, Product, User, WishlistItem
 from app.notifications import send_order_notification
 from app.schemas import (
@@ -26,6 +28,40 @@ app.include_router(admin_router)
 # Users table doesn't depend on the scraper having run — make sure it exists
 # on startup regardless (catalog tables are still created by scraper/run.py).
 Base.metadata.create_all(bind=engine)
+
+
+def _ensure_order_address_columns() -> None:
+    # Same pattern as app/sync/run.py's _ensure_is_active_column — SQLite has
+    # no "ADD COLUMN IF NOT EXISTS", so just try and swallow the error on an
+    # existing orders table that already has the column.
+    db = SessionLocal()
+    try:
+        for ddl in (
+            "ALTER TABLE orders ADD COLUMN delivery_address VARCHAR",
+            "ALTER TABLE orders ADD COLUMN clarify_address_with_operator BOOLEAN DEFAULT 0",
+        ):
+            try:
+                db.execute(text(ddl))
+                db.commit()
+            except OperationalError:
+                db.rollback()
+    finally:
+        db.close()
+
+
+def _ensure_user_is_active_column() -> None:
+    db = SessionLocal()
+    try:
+        db.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN DEFAULT 1"))
+        db.commit()
+    except OperationalError:
+        db.rollback()
+    finally:
+        db.close()
+
+
+_ensure_order_address_columns()
+_ensure_user_is_active_column()
 
 
 @app.get("/api/health")
@@ -55,7 +91,13 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 @app.post("/api/auth/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email).first()
-    if user is None or not verify_password(payload.password, user.password_hash):
+    if (
+        user is None
+        or not user.is_active
+        or not verify_password(payload.password, user.password_hash)
+    ):
+        # Same generic error for a wrong password and a deactivated account —
+        # don't let the response disclose that the account exists at all.
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     return TokenResponse(access_token=create_access_token(user.id))
@@ -77,6 +119,18 @@ def update_me(
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+@app.delete("/api/auth/me", status_code=204)
+def deactivate_me(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Soft-delete only — WishlistItem/Order reference this user by id and
+    # must keep resolving. get_current_user already rejects is_active=False,
+    # so this token (and any future login) stops working immediately.
+    current_user.is_active = False
+    db.commit()
 
 
 @app.get("/api/wishlist", response_model=list[ProductOut])
@@ -133,6 +187,8 @@ def create_order(
         payment_label=payload.payment_label,
         contact_name=payload.contact_name,
         contact_phone=payload.contact_phone,
+        delivery_address=payload.delivery_address,
+        clarify_address_with_operator=payload.clarify_address_with_operator,
         total_lei=0,
     )
 

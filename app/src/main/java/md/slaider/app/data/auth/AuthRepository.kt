@@ -68,4 +68,13 @@ class AuthRepository @Inject constructor(
         runCatching {
             _currentUser.value = api.updateProfile(ProfileUpdateRequestDto(name, phone)).toDomain()
         }
+
+    suspend fun deactivateAccount(): Result<Unit> =
+        runCatching { api.deactivateAccount() }
+            .onSuccess {
+                // Mirrors logout() — the backend token is dead now too (soft-deleted
+                // users are rejected by get_current_user), nothing left to keep locally.
+                tokenStore.clearToken()
+                _currentUser.value = null
+            }
 }
