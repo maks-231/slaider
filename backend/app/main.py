@@ -3,6 +3,7 @@ import uuid
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy.orm import Session
 
+from app.admin import router as admin_router
 from app.db import engine, get_db
 from app.models import Base, Category, Order, OrderItem, Product, User, WishlistItem
 from app.notifications import send_order_notification
@@ -20,6 +21,7 @@ from app.schemas import (
 from app.security import create_access_token, get_current_user, hash_password, verify_password
 
 app = FastAPI(title="Slaider catalog proxy", version="0.1.0")
+app.include_router(admin_router)
 
 # Users table doesn't depend on the scraper having run — make sure it exists
 # on startup regardless (catalog tables are still created by scraper/run.py).

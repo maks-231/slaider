@@ -20,6 +20,12 @@ JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 # 30 days by default — no refresh token flow yet (Phase 3a scope).
 JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", str(60 * 24 * 30)))
 
+# Single shared password for the /admin/orders panel (view orders, set
+# status) — not a per-user account, just one password for whoever at the
+# store needs to use it. No default — the panel refuses to boot its login
+# check without this set, see admin.py.
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
+
 BASE_URL = os.getenv("BASE_URL", "https://slaider.md")
 USER_AGENT = os.getenv(
     "USER_AGENT", "Mozilla/5.0 (compatible; SlaiderAppScraper/0.1; +https://slaider.md)"
