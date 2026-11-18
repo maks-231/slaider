@@ -58,7 +58,13 @@ class CheckoutViewModel @Inject constructor(
     private val _orderConfirmedEvent = MutableSharedFlow<Int>()
     val orderConfirmedEvent: SharedFlow<Int> = _orderConfirmedEvent
 
-    private val _navigateToLoginEvent = MutableSharedFlow<Unit>()
+    // replay = 1: unlike ProductDetailViewModel's wishlist-tap gate (which only ever
+    // fires well after the screen's LaunchedEffect is already collecting), this one
+    // fires from init — viewModelScope.launch runs on Dispatchers.Main.immediate, so
+    // with zero active collectors at that exact moment, a replay=0 emit() just
+    // discards the value instead of suspending, and the login redirect is silently
+    // lost, letting a logged-out user see (and submit from) the checkout screen.
+    private val _navigateToLoginEvent = MutableSharedFlow<Unit>(replay = 1)
     val navigateToLoginEvent: SharedFlow<Unit> = _navigateToLoginEvent
 
     val canSubmit: StateFlow<Boolean> = combine(_contactName, _contactPhone) { name, phone ->
