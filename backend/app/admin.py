@@ -51,7 +51,9 @@ _PAGE_STYLE = """
   td.filters{background:#f8f9fb;padding:6px 8px;}
   td.filters input,td.filters select{width:100%;box-sizing:border-box;padding:5px 6px;font-size:13px;}
   select{padding:4px 6px;}
-  button{padding:5px 12px;border:none;border-radius:6px;background:#2563EB;color:#fff;cursor:pointer;}
+  button,.btn{padding:5px 12px;border:none;border-radius:6px;background:#2563EB;color:#fff;cursor:pointer;
+    text-decoration:none;display:inline-block;font-size:14px;}
+  .btn:hover{background:#1d4ed8;}
   input[type=password]{padding:8px;width:240px;}
   .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
   a{color:#2563EB;}
@@ -289,7 +291,7 @@ def orders_page(
         </div>
         <div style="display:flex;align-items:center;gap:12px;">
           <select form="searchForm" name="page_size">{page_size_options}</select>
-          <a href="/admin/orders">Сбросить фильтры и сортировку</a>
+          <a class="btn" href="/admin/orders">Сбросить фильтры</a>
         </div>
       </div>
     """
