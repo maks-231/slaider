@@ -256,7 +256,7 @@ def orders_page(
 <style>{_PAGE_STYLE}</style></head><body>
   {toast}
   <div class="top">
-    <h2>Заказы ({len(orders)})</h2>
+    <h2>Заказы (<span id="orderCount">{len(orders)}</span>)</h2>
     <a href="/admin/logout">Выйти</a>
   </div>
   <form id="searchForm" method="get" action="/admin/orders">
@@ -264,21 +264,43 @@ def orders_page(
     <input type="hidden" name="dir" value="{escape(dir)}">
   </form>
   <table>
-    <tr>{headers_html}</tr>
-    <tr>{filter_cells}</tr>
-    {"".join(rows)}
-    {no_results_html}
+    <thead>
+      <tr id="headerRow">{headers_html}</tr>
+      <tr>{filter_cells}</tr>
+    </thead>
+    <tbody id="resultsBody">
+      {"".join(rows)}
+      {no_results_html}
+    </tbody>
   </table>
   <p style="text-align:right;margin-top:8px;"><a href="/admin/orders">Сбросить фильтры и сортировку</a></p>
   <script>
     const form = document.getElementById('searchForm');
     const fields = document.querySelectorAll('[form="searchForm"]');
     let debounceTimer;
+
+    // AJAX swap (not form.submit()) so a full page reload never happens while
+    // typing — a reload would destroy and recreate the focused input,
+    // dropping both focus and cursor position on every keystroke.
+    function applyFilters() {{
+      const params = new URLSearchParams(new FormData(form));
+      const url = '/admin/orders?' + params.toString();
+      fetch(url)
+        .then((r) => r.text())
+        .then((html) => {{
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          document.getElementById('headerRow').innerHTML = doc.getElementById('headerRow').innerHTML;
+          document.getElementById('resultsBody').innerHTML = doc.getElementById('resultsBody').innerHTML;
+          document.getElementById('orderCount').textContent = doc.getElementById('orderCount').textContent;
+          history.replaceState(null, '', url);
+        }});
+    }}
+
     fields.forEach((el) => {{
       const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
       el.addEventListener(eventName, () => {{
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => form.submit(), eventName === 'change' ? 0 : 400);
+        debounceTimer = setTimeout(applyFilters, eventName === 'change' ? 0 : 400);
       }});
     }});
   </script>
