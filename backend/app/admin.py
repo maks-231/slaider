@@ -27,6 +27,8 @@ router = APIRouter(prefix="/admin")
 _COOKIE_NAME = "admin_session"
 _SESSION_MINUTES = 60 * 12  # 12 hours — re-login once a day is fine for this tool
 _STATUSES = ["PENDING", "DELIVERED", "CANCELLED"]
+_PAGE_SIZES = [10, 20, 50, 100]
+_DEFAULT_PAGE_SIZE = 20
 
 # column key -> (header label, sortable Order column, search param name)
 _COLUMNS = [
@@ -152,6 +154,8 @@ def orders_page(
     q_delivery: str = "",
     q_payment: str = "",
     q_status: str = "",
+    page: int = 1,
+    page_size: int = _DEFAULT_PAGE_SIZE,
     db: Session = Depends(get_db),
 ):
     redirect = _require_admin(request)
@@ -178,12 +182,25 @@ def orders_page(
     sort_col = sortable.get(sort, Order.created_at)
     dir = "asc" if dir == "asc" else "desc"
     order_expr = sort_col.asc() if dir == "asc" else sort_col.desc()
-    orders = query.order_by(order_expr).all()
 
+    if page_size not in _PAGE_SIZES:
+        page_size = _DEFAULT_PAGE_SIZE
+    total_count = query.count()
+    total_pages = max(1, -(-total_count // page_size))  # ceil division
+    page = max(1, min(page, total_pages))
+
+    orders = query.order_by(order_expr).offset((page - 1) * page_size).limit(page_size).all()
+
+    shown_from = (page - 1) * page_size + 1 if total_count else 0
+    shown_to = min(page * page_size, total_count)
+
+    # Deliberately excludes "page" — any filter/sort change (or a page_size
+    # change, via this same dict) should land back on page 1, not whatever
+    # page happened to be open before.
     current_params = {
         "q_id": q_id, "q_client": q_client, "q_items": q_items,
         "q_delivery": q_delivery, "q_payment": q_payment, "q_status": q_status,
-        "sort": sort, "dir": dir,
+        "sort": sort, "dir": dir, "page_size": page_size,
     }
 
     def _header_cell(key, label):
@@ -251,12 +268,38 @@ def orders_page(
         if not orders else ""
     )
 
+    def _page_link(target_page, label):
+        disabled = target_page < 1 or target_page > total_pages or target_page == page
+        if disabled:
+            return f'<span style="color:#bbb;padding:4px 10px;">{label}</span>'
+        qs = _build_query(current_params, page=target_page)
+        return f'<a href="/admin/orders?{qs}" style="padding:4px 10px;">{label}</a>'
+
+    page_size_options = "".join(
+        f'<option value="{s}"{" selected" if s == page_size else ""}>{s} на странице</option>'
+        for s in _PAGE_SIZES
+    )
+    footer_html = f"""
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:14px;color:#555;flex-wrap:wrap;gap:8px;">
+        <div>Показано {shown_from}–{shown_to} из {total_count}</div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          {_page_link(page - 1, "← Пред.")}
+          <span style="padding:0 8px;">Стр. {page} из {total_pages}</span>
+          {_page_link(page + 1, "След. →")}
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <select form="searchForm" name="page_size">{page_size_options}</select>
+          <a href="/admin/orders">Сбросить фильтры и сортировку</a>
+        </div>
+      </div>
+    """
+
     return f"""\
 <!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — заказы</title>
 <style>{_PAGE_STYLE}</style></head><body>
   {toast}
   <div class="top">
-    <h2>Заказы (<span id="orderCount">{len(orders)}</span>)</h2>
+    <h2>Заказы (<span id="orderCount">{total_count}</span>)</h2>
     <a href="/admin/logout">Выйти</a>
   </div>
   <form id="searchForm" method="get" action="/admin/orders">
@@ -273,10 +316,9 @@ def orders_page(
       {no_results_html}
     </tbody>
   </table>
-  <p style="text-align:right;margin-top:8px;"><a href="/admin/orders">Сбросить фильтры и сортировку</a></p>
+  <div id="paginationBar">{footer_html}</div>
   <script>
     const form = document.getElementById('searchForm');
-    const fields = document.querySelectorAll('[form="searchForm"]');
     let debounceTimer;
 
     // AJAX swap (not form.submit()) so a full page reload never happens while
@@ -292,16 +334,27 @@ def orders_page(
           document.getElementById('headerRow').innerHTML = doc.getElementById('headerRow').innerHTML;
           document.getElementById('resultsBody').innerHTML = doc.getElementById('resultsBody').innerHTML;
           document.getElementById('orderCount').textContent = doc.getElementById('orderCount').textContent;
+          document.getElementById('paginationBar').innerHTML = doc.getElementById('paginationBar').innerHTML;
           history.replaceState(null, '', url);
         }});
     }}
 
-    fields.forEach((el) => {{
-      const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
-      el.addEventListener(eventName, () => {{
+    // Delegated on document (not attached per-element) because #paginationBar
+    // — which contains the page_size <select> — gets its innerHTML replaced
+    // on every filter update; a directly-attached listener would be thrown
+    // away with the old element. Delegation keeps working regardless of
+    // when/how the target element entered the DOM.
+    document.addEventListener('input', (e) => {{
+      if (e.target.matches('[form="searchForm"]') && e.target.tagName !== 'SELECT') {{
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(applyFilters, eventName === 'change' ? 0 : 400);
-      }});
+        debounceTimer = setTimeout(applyFilters, 400);
+      }}
+    }});
+    document.addEventListener('change', (e) => {{
+      if (e.target.matches('[form="searchForm"]')) {{
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(applyFilters, 0);
+      }}
     }});
   </script>
 </body></html>"""
