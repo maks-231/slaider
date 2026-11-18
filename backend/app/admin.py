@@ -36,7 +36,25 @@ _PAGE_STYLE = """
   input[type=password]{padding:8px;width:240px;}
   .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
   a{color:#2563EB;}
+  #toast{position:fixed;top:20px;right:20px;background:#16a34a;color:#fff;padding:12px 18px;
+    border-radius:8px;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.15);
+    opacity:0;transform:translateY(-8px);transition:opacity .2s,transform .2s;}
+  #toast.show{opacity:1;transform:translateY(0);}
 """
+
+_TOAST_SCRIPT = """
+<script>
+  const t = document.getElementById('toast');
+  if (t) {
+    requestAnimationFrame(() => t.classList.add('show'));
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+</script>
+"""
+
+
+def _toast_html(message: str) -> str:
+    return f'<div id="toast">{escape(message)}</div>{_TOAST_SCRIPT}'
 
 
 def _make_admin_session_token() -> str:
@@ -100,7 +118,7 @@ def logout():
 
 
 @router.get("/orders", response_class=HTMLResponse)
-def orders_page(request: Request, db: Session = Depends(get_db)):
+def orders_page(request: Request, saved: int | None = None, db: Session = Depends(get_db)):
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
@@ -133,9 +151,12 @@ def orders_page(request: Request, db: Session = Depends(get_db)):
           </td>
         </tr>""")
 
+    toast = _toast_html(f"Заказ №{saved} обновлён") if saved is not None else ""
+
     return f"""\
 <!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — заказы</title>
 <style>{_PAGE_STYLE}</style></head><body>
+  {toast}
   <div class="top">
     <h2>Заказы ({len(orders)})</h2>
     <a href="/admin/logout">Выйти</a>
@@ -164,4 +185,4 @@ def update_status(order_id: int, request: Request, status: str = Form(...), db: 
         order.status = status
         db.commit()
 
-    return RedirectResponse(url="/admin/orders", status_code=303)
+    return RedirectResponse(url=f"/admin/orders?saved={order_id}", status_code=303)
