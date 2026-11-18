@@ -18,6 +18,7 @@ import md.slaider.app.data.auth.AuthRepository
 import md.slaider.app.data.cart.CartLineItem
 import md.slaider.app.data.cart.CartRepository
 import md.slaider.app.data.order.OrderRepository
+import retrofit2.HttpException
 
 @HiltViewModel
 class CheckoutViewModel @Inject constructor(
@@ -116,8 +117,15 @@ class CheckoutViewModel @Inject constructor(
                     cartRepository.clear()
                     _orderConfirmedEvent.emit(order.id)
                 }
-                .onFailure {
-                    _errorMessage.value = "Не удалось отправить заявку — проверьте соединение и попробуйте снова"
+                .onFailure { error ->
+                    // The session can expire between opening checkout and submitting it
+                    // (the init-time login gate only checks once, at screen entry) — a
+                    // 401 here means "you got logged out", not "check your connection".
+                    if (error is HttpException && error.code() == 401) {
+                        _navigateToLoginEvent.emit(Unit)
+                    } else {
+                        _errorMessage.value = "Не удалось отправить заявку — проверьте соединение и попробуйте снова"
+                    }
                 }
 
             _isSubmitting.value = false
