@@ -25,5 +25,5 @@ enum class DeliveryOption(val title: String, val description: String) {
 
 enum class PaymentOption(val title: String, val description: String?) {
     CASH("Наличными при получении", null),
-    BANK_TRANSFER("Банковский перевод", "Реквизиты придут после подтверждения заявки"),
+    CARD("Картой при получении", null),
 }
