@@ -24,3 +24,4 @@ backend/catalog.db
 backend/__pycache__/
 backend/app/**/__pycache__/
 backend/.env
+backend/uvicorn.log

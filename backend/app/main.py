@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.db import engine, get_db
 from app.models import Base, Category, Order, OrderItem, Product, User, WishlistItem
+from app.notifications import send_order_notification
 from app.schemas import (
     CategoryOut,
     LoginRequest,
@@ -155,6 +156,9 @@ def create_order(
     db.add(order)
     db.commit()
     db.refresh(order)
+
+    send_order_notification(order)
+
     return order
 
 

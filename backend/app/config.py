@@ -14,36 +14,52 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Dev fallback so the server still boots without a .env file; real deployments
-# must set a proper secret via the environment.
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "insecure-dev-secret-change-me")
-JWT_ALGORITHM = "HS256"
-JWT_EXPIRE_MINUTES = 60 * 24 * 30  # 30 days — no refresh token flow yet (Phase 3a scope)
+# No fallback — must be set in .env.
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+# 30 days by default — no refresh token flow yet (Phase 3a scope).
+JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", str(60 * 24 * 30)))
 
-BASE_URL = "https://slaider.md"
-USER_AGENT = "Mozilla/5.0 (compatible; SlaiderAppScraper/0.1; +https://slaider.md)"
+BASE_URL = os.getenv("BASE_URL", "https://slaider.md")
+USER_AGENT = os.getenv(
+    "USER_AGENT", "Mozilla/5.0 (compatible; SlaiderAppScraper/0.1; +https://slaider.md)"
+)
 
 # Be a polite scraper: robots.txt doesn't disallow catalog pages, but we still
 # throttle requests rather than hammering the site.
-REQUEST_DELAY_SECONDS = 0.4
-REQUEST_TIMEOUT_SECONDS = 15.0
+REQUEST_DELAY_SECONDS = float(os.getenv("REQUEST_DELAY_SECONDS", "0.4"))
+REQUEST_TIMEOUT_SECONDS = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "15.0"))
 
 # Direct read-only connection to the real CS-Cart MySQL database (replaces the
-# HTML scraper — see app/sync/). Defaults point at the local Docker test copy
-# (cscart-local) so `python -m app.sync.run` works out of the box on this dev
-# machine without a .env file. Real production credentials (if ever granted
-# by the client) go in .env, never hardcoded here.
-CSCART_DB_HOST = os.getenv("CSCART_DB_HOST", "127.0.0.1")
-CSCART_DB_PORT = int(os.getenv("CSCART_DB_PORT", "33061"))
-CSCART_DB_USER = os.getenv("CSCART_DB_USER", "slaider_cscart")
-CSCART_DB_PASSWORD = os.getenv("CSCART_DB_PASSWORD", "localdevpw")
-CSCART_DB_NAME = os.getenv("CSCART_DB_NAME", "slaider_cscart")
+# HTML scraper — see app/sync/). No defaults here on purpose — host/port/user/
+# password/dbname (including the local Docker test copy's own credentials)
+# live in .env only, never hardcoded in committed source.
+CSCART_DB_HOST = os.getenv("CSCART_DB_HOST")
+CSCART_DB_PORT = int(os.getenv("CSCART_DB_PORT", "0")) or None
+CSCART_DB_USER = os.getenv("CSCART_DB_USER")
+CSCART_DB_PASSWORD = os.getenv("CSCART_DB_PASSWORD")
+CSCART_DB_NAME = os.getenv("CSCART_DB_NAME")
 
 # Base URL used to build product image links from the image_path stored in
-# cscart_images (e.g. "0000017847.jpeg" -> "{base}/images/detailed/1/0000017847.jpeg").
-# Defaults to the local test copy's web server; set to the real domain once
-# pointed at production.
-CSCART_PUBLIC_BASE_URL = os.getenv("CSCART_PUBLIC_BASE_URL", "http://localhost")
+# cscart_images (e.g. "0000017847.jpeg" -> "{base}/images/detailed/0/0000017847.jpeg").
+# No default — must be set in .env (the local test copy's web server address,
+# or the real domain once pointed at production).
+CSCART_PUBLIC_BASE_URL = os.getenv("CSCART_PUBLIC_BASE_URL")
+
+# Order notification email (Phase 3c gap, closed 2026-11-18): sent to the
+# store's inbox whenever a new Order is created. SMTP_USERNAME/PASSWORD are
+# intentionally left unset by default — the server still boots and order
+# creation still succeeds without them, it just skips sending (logged, not
+# raised) until real credentials are put in .env.
+SMTP_HOST = os.getenv("SMTP_HOST")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "0")) or None
+SMTP_USERNAME = os.getenv("SMTP_USERNAME")
+# Gmail app passwords are displayed as "xxxx xxxx xxxx xxxx" for readability;
+# strip spaces so a literal copy-paste into .env still authenticates.
+_smtp_password_raw = os.getenv("SMTP_PASSWORD")
+SMTP_PASSWORD = _smtp_password_raw.replace(" ", "") if _smtp_password_raw else None
+SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USERNAME)
+STORE_NOTIFICATION_EMAIL = os.getenv("STORE_NOTIFICATION_EMAIL")
 
 # Safety net so a single huge real category (e.g. "компьютеры и
 # комплектующие" has 200+ products across all its sub-parts) can't make a
