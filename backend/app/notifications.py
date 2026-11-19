@@ -154,6 +154,83 @@ def _build_html(order: Order) -> str:
 </html>"""
 
 
+def _build_order_received_plain_text(order: Order) -> str:
+    lines = [
+        f"Здравствуйте, {order.contact_name}!",
+        "",
+        f"Ваш заказ №{order.id} принят в обработку.",
+        "Наш менеджер свяжется с вами в ближайшее время, чтобы подтвердить "
+        "детали заказа и оплату.",
+        "",
+        "Товары:",
+    ]
+    for item in order.items:
+        subtotal = item.price_lei * item.quantity
+        lines.append(f"  - {item.title} x{item.quantity} ({item.price_lei} Lei/шт) — {subtotal} Lei")
+    lines.append("")
+    lines.append(f"Итого: {order.total_lei} Lei")
+    return "\n".join(lines)
+
+
+def _build_order_received_html(order: Order) -> str:
+    def _row(item):
+        subtotal = item.price_lei * item.quantity
+        unit_price_hint = (
+            f'<br/><span style="font-size:12px;color:#999;">{item.price_lei} Lei/шт</span>'
+            if item.quantity > 1
+            else ""
+        )
+        return f"""
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;">{escape(item.title)}{unit_price_hint}</td>
+          <td style="padding:10px 24px;border-bottom:1px solid #eee;color:#666;text-align:center;">×{item.quantity}</td>
+          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;text-align:right;white-space:nowrap;">{subtotal} Lei</td>
+        </tr>"""
+
+    rows = "".join(_row(item) for item in order.items)
+
+    return f"""\
+<!doctype html>
+<html>
+  <body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;">
+    <table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #eee;">
+      <tr>
+        <td style="background:{_ACCENT};padding:20px 24px;">
+          <span style="color:#fff;font-size:18px;font-weight:700;">Slaider — заказ №{order.id} принят</span>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:24px;color:#111;font-size:14px;line-height:1.6;">
+          <p style="margin-top:0;">Здравствуйте, {escape(order.contact_name)}!</p>
+          <p>Ваш заказ №{order.id} принят в обработку. Наш менеджер свяжется с вами в ближайшее время, чтобы подтвердить детали заказа и оплату.</p>
+
+          <table role="presentation" width="100%" style="margin-top:16px;font-size:14px;border-collapse:collapse;">
+            {rows}
+          </table>
+
+          <table role="presentation" width="100%" style="margin-top:16px;">
+            <tr>
+              <td style="font-size:15px;color:#111;font-weight:700;">Итого</td>
+              <td style="font-size:18px;color:{_ACCENT};font-weight:700;text-align:right;">{order.total_lei} Lei</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>"""
+
+
+def send_order_received_email(order: Order, recipient_email: str) -> None:
+    _send_email(
+        subject=f"Slaider: заказ №{order.id} принят в обработку",
+        to=recipient_email,
+        plain_text=_build_order_received_plain_text(order),
+        html=_build_order_received_html(order),
+        log_ref=f"order #{order.id} received confirmation",
+    )
+
+
 def send_order_notification(order: Order) -> None:
     if not STORE_NOTIFICATION_EMAIL:
         logger.warning(

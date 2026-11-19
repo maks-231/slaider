@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.admin import router as admin_router
 from app.db import SessionLocal, engine, get_db
 from app.models import Base, CartItem, Category, Order, OrderItem, Product, User, WishlistItem
-from app.notifications import send_order_notification, send_welcome_email
+from app.notifications import send_order_notification, send_order_received_email, send_welcome_email
 from app.schemas import (
     CartItemOut,
     CartSetQuantityRequest,
@@ -318,6 +318,7 @@ def create_order(
     db.refresh(order)
 
     send_order_notification(order)
+    send_order_received_email(order, current_user.email)
 
     return order
 
