@@ -54,6 +54,13 @@ class RegisterViewModel @Inject constructor(
     private val _registerSucceeded = MutableSharedFlow<Unit>()
     val registerSucceeded: SharedFlow<Unit> = _registerSucceeded
 
+    // Only true once the user has actually typed a confirmation — otherwise
+    // this would flash red the instant they start typing the first password
+    // field, before they've had any chance to confirm it.
+    val passwordMismatch: StateFlow<Boolean> = combine(_password, _confirmPassword) { password, confirm ->
+        confirm.isNotEmpty() && password != confirm
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     val canSubmit: StateFlow<Boolean> = combine(
         combine(_name, _email, _phone) { name, email, phone -> Triple(name, email, phone) },
         combine(_password, _confirmPassword, _agreedToTerms) { password, confirm, agreed ->

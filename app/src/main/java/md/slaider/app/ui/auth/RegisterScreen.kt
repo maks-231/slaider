@@ -46,6 +46,7 @@ fun RegisterScreen(
     val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
     val conflictField by viewModel.conflictField.collectAsState()
+    val passwordMismatch by viewModel.passwordMismatch.collectAsState()
     val canSubmit by viewModel.canSubmit.collectAsState()
 
     LaunchedEffect(Unit) {
@@ -105,10 +106,19 @@ fun RegisterScreen(
                 onValueChange = viewModel::onConfirmPasswordChange,
                 label = { Text("Подтверждение пароля") },
                 singleLine = true,
+                isError = passwordMismatch,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (passwordMismatch) {
+                Text(
+                    text = "Пароли не совпадают",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
