@@ -7,9 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.admin import router as admin_router
 from app.db import SessionLocal, engine, get_db
-from app.models import Base, Category, Order, OrderItem, Product, User, WishlistItem
+from app.models import Base, CartItem, Category, Order, OrderItem, Product, User, WishlistItem
 from app.notifications import send_order_notification, send_welcome_email
 from app.schemas import (
+    CartItemOut,
+    CartSetQuantityRequest,
     CategoryOut,
     LoginRequest,
     OrderCreateRequest,
@@ -183,6 +185,42 @@ def remove_from_wishlist(
     if existing is not None:
         db.delete(existing)
         db.commit()
+
+
+@app.get("/api/cart", response_model=list[CartItemOut])
+def get_cart(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return db.query(CartItem).filter(CartItem.user_id == current_user.id).all()
+
+
+@app.put("/api/cart/{product_id}", response_model=list[CartItemOut])
+def set_cart_item_quantity(
+    product_id: str,
+    payload: CartSetQuantityRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if db.get(Product, product_id) is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    existing = db.get(CartItem, (current_user.id, product_id))
+    if payload.quantity <= 0:
+        if existing is not None:
+            db.delete(existing)
+            db.commit()
+    elif existing is None:
+        db.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=payload.quantity))
+        db.commit()
+    else:
+        existing.quantity = payload.quantity
+        db.commit()
+
+    return db.query(CartItem).filter(CartItem.user_id == current_user.id).all()
+
+
+@app.delete("/api/cart", status_code=204)
+def clear_cart(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    db.query(CartItem).filter(CartItem.user_id == current_user.id).delete()
+    db.commit()
 
 
 @app.post("/api/orders", response_model=OrderOut)

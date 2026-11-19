@@ -67,6 +67,14 @@ class WishlistItem(Base):
     )
 
 
+class CartItem(Base):
+    __tablename__ = "cart_items"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    quantity: Mapped[int] = mapped_column(Integer)
+
+
 class Order(Base):
     __tablename__ = "orders"
 

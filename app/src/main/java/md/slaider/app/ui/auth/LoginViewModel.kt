@@ -13,10 +13,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import md.slaider.app.data.auth.AuthRepository
+import md.slaider.app.data.cart.CartRepository
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val cartRepository: CartRepository,
 ) : ViewModel() {
 
     private val _email = MutableStateFlow("")
@@ -51,8 +53,16 @@ class LoginViewModel @Inject constructor(
     fun login() {
         viewModelScope.launch {
             _isLoading.value = true
+            // Snapshot before touching auth state — the reactive cart refresh
+            // in CartRepository's init fires as soon as currentUser flips
+            // non-null, which would otherwise race the merge for the local
+            // guest cart it's supposed to read from.
+            val localCart = cartRepository.snapshotLocalItems()
             authRepository.login(_email.value.trim(), _password.value)
-                .onSuccess { _loginSucceeded.emit(Unit) }
+                .onSuccess {
+                    cartRepository.mergeLocalIntoAccount(localCart)
+                    _loginSucceeded.emit(Unit)
+                }
                 .onFailure { _errorMessage.value = "Неверный email или пароль" }
             _isLoading.value = false
         }

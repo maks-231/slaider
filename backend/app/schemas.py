@@ -96,3 +96,14 @@ class OrderOut(BaseModel):
     total_lei: int
     created_at: datetime
     items: list[OrderItemOut]
+
+
+class CartItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    product_id: str
+    quantity: int
+
+
+class CartSetQuantityRequest(BaseModel):
+    quantity: int

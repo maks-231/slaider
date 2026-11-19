@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import md.slaider.app.data.auth.AuthRepository
+import md.slaider.app.data.cart.CartRepository
 import retrofit2.HttpException
 
 enum class RegisterConflictField { EMAIL, PHONE }
@@ -20,6 +21,7 @@ enum class RegisterConflictField { EMAIL, PHONE }
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val cartRepository: CartRepository,
 ) : ViewModel() {
 
     private val _name = MutableStateFlow("")
@@ -93,13 +95,17 @@ class RegisterViewModel @Inject constructor(
     fun register() {
         viewModelScope.launch {
             _isLoading.value = true
+            val localCart = cartRepository.snapshotLocalItems()
             authRepository.register(
                 name = _name.value.trim(),
                 email = _email.value.trim(),
                 phone = _phone.value.trim(),
                 password = _password.value,
             )
-                .onSuccess { _registerSucceeded.emit(Unit) }
+                .onSuccess {
+                    cartRepository.mergeLocalIntoAccount(localCart)
+                    _registerSucceeded.emit(Unit)
+                }
                 .onFailure { error ->
                     val (message, field) = errorDetailsFor(error)
                     _errorMessage.value = message

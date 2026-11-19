@@ -1,5 +1,7 @@
 package md.slaider.app.data.remote
 
+import md.slaider.app.data.remote.dto.CartItemOutDto
+import md.slaider.app.data.remote.dto.CartSetQuantityRequestDto
 import md.slaider.app.data.remote.dto.CategoryDto
 import md.slaider.app.data.remote.dto.LoginRequestDto
 import md.slaider.app.data.remote.dto.OrderCreateRequestDto
@@ -63,4 +65,16 @@ interface SlaiderApi {
 
     @GET("api/orders/{orderId}")
     suspend fun getOrder(@Path("orderId") orderId: Int): OrderOutDto
+
+    @GET("api/cart")
+    suspend fun getCart(): List<CartItemOutDto>
+
+    @PUT("api/cart/{productId}")
+    suspend fun setCartItemQuantity(
+        @Path("productId") productId: String,
+        @Body request: CartSetQuantityRequestDto,
+    ): List<CartItemOutDto>
+
+    @DELETE("api/cart")
+    suspend fun clearCart()
 }
