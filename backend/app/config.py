@@ -124,6 +124,19 @@ CATEGORY_MAP: dict[str, dict] = {
             "audio-tehnika-gadzhety/kolonki",
         ],
     },
+    # Added 2026-11-19 (user decision: cover every real top-level category,
+    # not just the original Phase 2 representative slice) — see
+    # app/sync/category_map.py's CATEGORY_ROOTS for the real category_id each
+    # one resolves to. "paths" is left empty: these were never scraped by the
+    # old HTML scraper (app/scraper/), which is an unused fallback at this
+    # point anyway — only app/sync/ (direct DB read) populates them.
+    "components": {"title": "Комплектующие", "icon": "COMPONENTS", "paths": []},
+    "accessories": {"title": "Аксессуары", "icon": "ACCESSORIES", "paths": []},
+    "peripherals": {"title": "Периферия", "icon": "PERIPHERALS", "paths": []},
+    "office": {"title": "Офисная техника", "icon": "OFFICE", "paths": []},
+    "gadgets": {"title": "Гаджеты", "icon": "GADGETS", "paths": []},
+    "phones": {"title": "Телефоны и планшеты", "icon": "PHONES", "paths": []},
+    "tvs": {"title": "Телевизоры", "icon": "TVS", "paths": []},
 }
 
 KNOWN_BRANDS = [

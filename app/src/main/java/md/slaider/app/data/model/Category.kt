@@ -7,6 +7,13 @@ enum class CategoryIcon {
     APPLIANCES,
     SURVEILLANCE,
     AUDIO,
+    COMPONENTS,
+    ACCESSORIES,
+    PERIPHERALS,
+    OFFICE,
+    GADGETS,
+    PHONES,
+    TVS,
 }
 
 data class Category(
