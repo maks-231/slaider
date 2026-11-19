@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.config import ADMIN_PASSWORD, JWT_ALGORITHM, JWT_SECRET_KEY
 from app.db import get_db
 from app.models import Order, OrderItem, User
+from app.notifications import send_order_status_update_email
 
 router = APIRouter(prefix="/admin")
 
@@ -389,9 +390,13 @@ def update_status(order_id: int, request: Request, status: str = Form(...), db: 
         return RedirectResponse(url="/admin/orders", status_code=303)
 
     order = db.get(Order, order_id)
-    if order is not None:
+    if order is not None and order.status != status:
         order.status = status
         db.commit()
+
+        customer = db.get(User, order.user_id)
+        if customer is not None:
+            send_order_status_update_email(order, customer.email)
 
     return RedirectResponse(url=f"/admin/orders?saved={order_id}", status_code=303)
 

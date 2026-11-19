@@ -213,3 +213,63 @@ def send_welcome_email(user: User) -> None:
         html=_build_welcome_html(user),
         log_ref=f"welcome email for user {user.id}",
     )
+
+
+# Same labels as ui/common/OrderStatusBadge.kt on Android — keep in sync.
+_STATUS_LABELS = {
+    "PENDING": "В обработке",
+    "DELIVERED": "Доставлен",
+    "CANCELLED": "Отменён",
+}
+
+
+def _build_status_update_plain_text(order: Order, status_label: str) -> str:
+    return (
+        f"Здравствуйте, {order.contact_name}!\n\n"
+        f"Статус вашего заказа №{order.id} изменился: {status_label}.\n\n"
+        f"Сумма заказа: {order.total_lei} Lei\n"
+        f"Доставка: {order.delivery_label}"
+    )
+
+
+def _build_status_update_html(order: Order, status_label: str) -> str:
+    return f"""\
+<!doctype html>
+<html>
+  <body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;">
+    <table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #eee;">
+      <tr>
+        <td style="background:{_ACCENT};padding:20px 24px;">
+          <span style="color:#fff;font-size:18px;font-weight:700;">Slaider — заказ №{order.id}</span>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:24px;color:#111;font-size:14px;line-height:1.6;">
+          <p style="margin-top:0;">Здравствуйте, {escape(order.contact_name)}!</p>
+          <p>Статус вашего заказа изменился: <strong>{escape(status_label)}</strong></p>
+          <table role="presentation" width="100%" style="margin-top:16px;font-size:14px;">
+            <tr>
+              <td style="color:#888;padding:4px 0;width:140px;">Сумма заказа</td>
+              <td style="color:#111;font-weight:600;">{order.total_lei} Lei</td>
+            </tr>
+            <tr>
+              <td style="color:#888;padding:4px 0;">Доставка</td>
+              <td style="color:#111;">{escape(order.delivery_label)}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>"""
+
+
+def send_order_status_update_email(order: Order, recipient_email: str) -> None:
+    status_label = _STATUS_LABELS.get(order.status, order.status)
+    _send_email(
+        subject=f"Slaider: статус заказа №{order.id} — {status_label}",
+        to=recipient_email,
+        plain_text=_build_status_update_plain_text(order, status_label),
+        html=_build_status_update_html(order, status_label),
+        log_ref=f"order #{order.id} status update ({order.status})",
+    )
