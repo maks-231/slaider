@@ -1,5 +1,6 @@
 package md.slaider.app.ui.auth
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import md.slaider.app.ui.theme.SlaiderTextSecondary
@@ -32,6 +34,7 @@ import md.slaider.app.ui.theme.SlaiderTextSecondary
 fun RegisterScreen(
     onRegistered: () -> Unit,
     onNavigateToLogin: () -> Unit,
+    onNavigateToTerms: () -> Unit,
     viewModel: RegisterViewModel = hiltViewModel(),
 ) {
     val name by viewModel.name.collectAsState()
@@ -116,6 +119,8 @@ fun RegisterScreen(
                     "Я согласен с условиями использования и политикой конфиденциальности",
                     style = MaterialTheme.typography.bodySmall,
                     color = SlaiderTextSecondary,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable(onClick = onNavigateToTerms),
                 )
             }
 

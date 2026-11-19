@@ -9,6 +9,7 @@ object Destinations {
     const val REGISTER = "register"
     const val WISHLIST = "wishlist"
     const val ORDER_HISTORY = "orderHistory"
+    const val TERMS = "terms"
 
     const val PRODUCT_LIST_PATTERN = "productList/{categoryId}"
     fun productList(categoryId: String) = "productList/$categoryId"

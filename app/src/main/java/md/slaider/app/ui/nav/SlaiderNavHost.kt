@@ -17,6 +17,7 @@ import md.slaider.app.ui.auth.RegisterScreen
 import md.slaider.app.ui.cart.CartScreen
 import md.slaider.app.ui.catalog.CatalogScreen
 import md.slaider.app.ui.checkout.CheckoutScreen
+import md.slaider.app.ui.legal.TermsScreen
 import md.slaider.app.ui.orderconfirmed.OrderConfirmedScreen
 import md.slaider.app.ui.orderhistory.OrderDetailScreen
 import md.slaider.app.ui.orderhistory.OrderHistoryScreen
@@ -176,7 +177,12 @@ fun SlaiderNavHost() {
                             popUpTo(Destinations.REGISTER) { inclusive = true }
                         }
                     },
+                    onNavigateToTerms = { navController.navigate(Destinations.TERMS) },
                 )
+            }
+
+            composable(Destinations.TERMS) {
+                TermsScreen(onBack = { navController.popBackStack() })
             }
         }
     }
