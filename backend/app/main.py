@@ -74,9 +74,57 @@ def _ensure_user_unique_indexes() -> None:
         db.close()
 
 
+def _ensure_timestamp_columns() -> None:
+    # users/orders already had created_at; order_items/cart_items had neither.
+    # SQLite rejects a non-constant ALTER TABLE ... ADD COLUMN DEFAULT (like
+    # CURRENT_TIMESTAMP) on a table that already has rows — only an empty
+    # table accepts it (cart_items happened to have none yet, which is why
+    # a first attempt at this worked for cart_items but silently no-opped,
+    # via the caught OperationalError below, for every other table). Fix:
+    # add the column with no default, then backfill with UPDATE, which has
+    # no such restriction. Going forward, the ORM's own default/onupdate in
+    # models.py is what actually sets these values on new/changed rows.
+    db = SessionLocal()
+    try:
+        for ddl in (
+            "ALTER TABLE users ADD COLUMN updated_at DATETIME",
+            "ALTER TABLE orders ADD COLUMN updated_at DATETIME",
+            "ALTER TABLE order_items ADD COLUMN created_at DATETIME",
+            "ALTER TABLE order_items ADD COLUMN updated_at DATETIME",
+            "ALTER TABLE cart_items ADD COLUMN created_at DATETIME",
+            "ALTER TABLE cart_items ADD COLUMN updated_at DATETIME",
+        ):
+            try:
+                db.execute(text(ddl))
+                db.commit()
+            except OperationalError:
+                db.rollback()
+
+        for ddl in (
+            "UPDATE users SET updated_at = created_at WHERE updated_at IS NULL",
+            "UPDATE orders SET updated_at = created_at WHERE updated_at IS NULL",
+            # Order items don't have their own pre-existing timestamp to copy
+            # from — backfill from the parent order's created_at instead.
+            """UPDATE order_items SET created_at = (
+                   SELECT orders.created_at FROM orders WHERE orders.id = order_items.order_id
+               ) WHERE created_at IS NULL""",
+            "UPDATE order_items SET updated_at = created_at WHERE updated_at IS NULL",
+            "UPDATE cart_items SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL",
+            "UPDATE cart_items SET updated_at = created_at WHERE updated_at IS NULL",
+        ):
+            try:
+                db.execute(text(ddl))
+                db.commit()
+            except OperationalError:
+                db.rollback()
+    finally:
+        db.close()
+
+
 _ensure_order_address_columns()
 _ensure_user_is_active_column()
 _ensure_user_unique_indexes()
+_ensure_timestamp_columns()
 
 
 @app.get("/api/health")
