@@ -140,3 +140,7 @@ class OrderItem(Base):
     )
 
     order: Mapped[Order] = relationship(back_populates="items")
+    # Not snapshotted (unlike title/price_lei) — a product's photo changing
+    # later is fine to reflect in old order emails, and products are only
+    # ever soft-deleted (see Product.is_active), so this always resolves.
+    product: Mapped["Product"] = relationship()

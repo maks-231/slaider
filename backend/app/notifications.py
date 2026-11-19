@@ -10,6 +10,8 @@ import smtplib
 from email.message import EmailMessage
 from html import escape
 
+import httpx
+
 from app.config import (
     SMTP_FROM,
     SMTP_HOST,
@@ -26,7 +28,78 @@ logger = logging.getLogger(__name__)
 _ACCENT = "#2563EB"  # matches ui/theme's blue accent (Color.kt)
 
 
-def _send_email(subject: str, to: str, plain_text: str, html: str, log_ref: str) -> None:
+# (cid, image_bytes, subtype) tuples to embed inline in a message — collected
+# while rows are built, then attached to the HTML part by _send_email.
+InlineImage = tuple[str, bytes, str]
+
+
+def _fetch_image_bytes(url: str) -> tuple[bytes, str] | None:
+    """Fetches an image to embed inline (as a cid: attachment) rather than
+    link to directly. Linking directly doesn't work here: CSCART_PUBLIC_BASE_URL
+    is a LAN-only address (the local docker test copy, see CLAUDE.md), and
+    Gmail/Outlook etc. load <img> sources through their own server-side image
+    proxy — which has no route to a private IP — not from the recipient's own
+    network, so a plain <img src="http://192.168...)"> silently never renders
+    regardless of whether the viewer happens to be on the same LAN. Fetching
+    the bytes ourselves and embedding them works regardless of that, since
+    nothing needs to fetch the URL except this backend itself (which *is* on
+    the same LAN as the image host). Never raises — a slow/404/unreachable
+    image just means that row falls back to the placeholder box, not a failed
+    email send."""
+    try:
+        response = httpx.get(url, timeout=5.0)
+        response.raise_for_status()
+        content_type = response.headers.get("content-type", "image/jpeg")
+        subtype = content_type.split("/", 1)[-1].split(";")[0] or "jpeg"
+        return response.content, subtype
+    except Exception:
+        logger.warning("Failed to fetch product image for email (%s)", url, exc_info=True)
+        return None
+
+
+def _item_row_html(item, images: list[InlineImage]) -> str:
+    """One <tr> for an order item, shared by every HTML email that lists
+    order items. Image is read live from OrderItem.product.image_url (not
+    snapshotted like title/price_lei) — fine since products are only ever
+    soft-deleted, so this always resolves even for a past/discontinued item.
+    Appends to `images` (mutated in place) when a fetch succeeds, so the
+    caller can attach the bytes to the message after building all rows."""
+    subtotal = item.price_lei * item.quantity
+    unit_price_hint = (
+        f'<br/><span style="font-size:12px;color:#999;">{item.price_lei} Lei/шт</span>'
+        if item.quantity > 1
+        else ""
+    )
+    image_url = item.product.image_url if item.product else None
+    image_cell = '<div style="width:48px;height:48px;border-radius:6px;background:#f4f5f7;"></div>'
+    if image_url:
+        fetched = _fetch_image_bytes(image_url)
+        if fetched is not None:
+            content, subtype = fetched
+            cid = f"product-image-{len(images)}"
+            images.append((cid, content, subtype))
+            image_cell = (
+                f'<img src="cid:{cid}" width="48" height="48" alt="" '
+                'style="width:48px;height:48px;border-radius:6px;object-fit:cover;'
+                'background:#f4f5f7;display:block;">'
+            )
+    return f"""
+    <tr>
+      <td style="padding:10px 0;border-bottom:1px solid #eee;width:48px;">{image_cell}</td>
+      <td style="padding:10px 0 10px 12px;border-bottom:1px solid #eee;color:#111;">{escape(item.title)}{unit_price_hint}</td>
+      <td style="padding:10px 24px;border-bottom:1px solid #eee;color:#666;text-align:center;">×{item.quantity}</td>
+      <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;text-align:right;white-space:nowrap;">{subtotal} Lei</td>
+    </tr>"""
+
+
+def _send_email(
+    subject: str,
+    to: str,
+    plain_text: str,
+    html: str,
+    log_ref: str,
+    images: list[InlineImage] | None = None,
+) -> None:
     if not SMTP_HOST or not SMTP_PORT or not SMTP_USERNAME or not SMTP_PASSWORD:
         logger.warning(
             "SMTP_HOST/SMTP_PORT/SMTP_USERNAME/SMTP_PASSWORD not fully set in "
@@ -41,6 +114,14 @@ def _send_email(subject: str, to: str, plain_text: str, html: str, log_ref: str)
     message["To"] = to
     message.set_content(plain_text)
     message.add_alternative(html, subtype="html")
+
+    if images:
+        # The html part just became get_payload()[1] (index 0 is the plain-
+        # text alternative) — add_related wraps it in multipart/related and
+        # attaches each image as an inline sibling referenced by its cid.
+        html_part = message.get_payload()[1]
+        for cid, content, subtype in images:
+            html_part.add_related(content, maintype="image", subtype=subtype, cid=f"<{cid}>")
 
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as smtp:
@@ -75,22 +156,9 @@ def _build_plain_text(order: Order) -> str:
     return "\n".join(lines)
 
 
-def _build_html(order: Order) -> str:
-    def _row(item):
-        subtotal = item.price_lei * item.quantity
-        unit_price_hint = (
-            f'<br/><span style="font-size:12px;color:#999;">{item.price_lei} Lei/шт</span>'
-            if item.quantity > 1
-            else ""
-        )
-        return f"""
-        <tr>
-          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;">{escape(item.title)}{unit_price_hint}</td>
-          <td style="padding:10px 24px;border-bottom:1px solid #eee;color:#666;text-align:center;">×{item.quantity}</td>
-          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;text-align:right;white-space:nowrap;">{subtotal} Lei</td>
-        </tr>"""
-
-    rows = "".join(_row(item) for item in order.items)
+def _build_html(order: Order) -> tuple[str, list[InlineImage]]:
+    images: list[InlineImage] = []
+    rows = "".join(_item_row_html(item, images) for item in order.items)
 
     address_row = ""
     if order.delivery_address:
@@ -106,7 +174,7 @@ def _build_html(order: Order) -> str:
               <td style="color:{_ACCENT};font-weight:600;">Уточнить адрес у клиента по телефону</td>
             </tr>"""
 
-    return f"""\
+    html = f"""\
 <!doctype html>
 <html>
   <body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;">
@@ -152,6 +220,7 @@ def _build_html(order: Order) -> str:
     </table>
   </body>
 </html>"""
+    return html, images
 
 
 def _build_order_received_plain_text(order: Order) -> str:
@@ -172,24 +241,11 @@ def _build_order_received_plain_text(order: Order) -> str:
     return "\n".join(lines)
 
 
-def _build_order_received_html(order: Order) -> str:
-    def _row(item):
-        subtotal = item.price_lei * item.quantity
-        unit_price_hint = (
-            f'<br/><span style="font-size:12px;color:#999;">{item.price_lei} Lei/шт</span>'
-            if item.quantity > 1
-            else ""
-        )
-        return f"""
-        <tr>
-          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;">{escape(item.title)}{unit_price_hint}</td>
-          <td style="padding:10px 24px;border-bottom:1px solid #eee;color:#666;text-align:center;">×{item.quantity}</td>
-          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;text-align:right;white-space:nowrap;">{subtotal} Lei</td>
-        </tr>"""
+def _build_order_received_html(order: Order) -> tuple[str, list[InlineImage]]:
+    images: list[InlineImage] = []
+    rows = "".join(_item_row_html(item, images) for item in order.items)
 
-    rows = "".join(_row(item) for item in order.items)
-
-    return f"""\
+    html = f"""\
 <!doctype html>
 <html>
   <body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;">
@@ -219,14 +275,17 @@ def _build_order_received_html(order: Order) -> str:
     </table>
   </body>
 </html>"""
+    return html, images
 
 
 def send_order_received_email(order: Order, recipient_email: str) -> None:
+    html, images = _build_order_received_html(order)
     _send_email(
         subject=f"Slaider: заказ №{order.id} принят в обработку",
         to=recipient_email,
         plain_text=_build_order_received_plain_text(order),
-        html=_build_order_received_html(order),
+        html=html,
+        images=images,
         log_ref=f"order #{order.id} received confirmation",
     )
 
@@ -239,11 +298,13 @@ def send_order_notification(order: Order) -> None:
         )
         return
 
+    html, images = _build_html(order)
     _send_email(
         subject=f"Slaider: новый заказ №{order.id}",
         to=STORE_NOTIFICATION_EMAIL,
         plain_text=_build_plain_text(order),
-        html=_build_html(order),
+        html=html,
+        images=images,
         log_ref=f"order #{order.id} notification",
     )
 
@@ -319,24 +380,11 @@ def _build_status_update_plain_text(order: Order, status_label: str) -> str:
     return "\n".join(lines)
 
 
-def _build_status_update_html(order: Order, status_label: str) -> str:
-    def _row(item):
-        subtotal = item.price_lei * item.quantity
-        unit_price_hint = (
-            f'<br/><span style="font-size:12px;color:#999;">{item.price_lei} Lei/шт</span>'
-            if item.quantity > 1
-            else ""
-        )
-        return f"""
-        <tr>
-          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;">{escape(item.title)}{unit_price_hint}</td>
-          <td style="padding:10px 24px;border-bottom:1px solid #eee;color:#666;text-align:center;">×{item.quantity}</td>
-          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;text-align:right;white-space:nowrap;">{subtotal} Lei</td>
-        </tr>"""
+def _build_status_update_html(order: Order, status_label: str) -> tuple[str, list[InlineImage]]:
+    images: list[InlineImage] = []
+    rows = "".join(_item_row_html(item, images) for item in order.items)
 
-    rows = "".join(_row(item) for item in order.items)
-
-    return f"""\
+    html = f"""\
 <!doctype html>
 <html>
   <body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;">
@@ -370,14 +418,17 @@ def _build_status_update_html(order: Order, status_label: str) -> str:
     </table>
   </body>
 </html>"""
+    return html, images
 
 
 def send_order_status_update_email(order: Order, recipient_email: str) -> None:
     status_label = _STATUS_LABELS.get(order.status, order.status)
+    html, images = _build_status_update_html(order, status_label)
     _send_email(
         subject=f"Slaider: статус заказа №{order.id} — {status_label}",
         to=recipient_email,
         plain_text=_build_status_update_plain_text(order, status_label),
-        html=_build_status_update_html(order, status_label),
+        html=html,
+        images=images,
         log_ref=f"order #{order.id} status update ({order.status})",
     )
