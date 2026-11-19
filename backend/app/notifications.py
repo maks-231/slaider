@@ -18,12 +18,37 @@ from app.config import (
     SMTP_USERNAME,
     STORE_NOTIFICATION_EMAIL,
 )
-from app.models import Order
+from app.models import Order, User
 
 logger = logging.getLogger(__name__)
 
 # Inline styles only — most email clients (incl. Gmail) strip <style> blocks.
 _ACCENT = "#2563EB"  # matches ui/theme's blue accent (Color.kt)
+
+
+def _send_email(subject: str, to: str, plain_text: str, html: str, log_ref: str) -> None:
+    if not SMTP_HOST or not SMTP_PORT or not SMTP_USERNAME or not SMTP_PASSWORD:
+        logger.warning(
+            "SMTP_HOST/SMTP_PORT/SMTP_USERNAME/SMTP_PASSWORD not fully set in "
+            ".env — skipping email (%s)",
+            log_ref,
+        )
+        return
+
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = SMTP_FROM
+    message["To"] = to
+    message.set_content(plain_text)
+    message.add_alternative(html, subtype="html")
+
+    try:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as smtp:
+            smtp.starttls()
+            smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
+            smtp.send_message(message)
+    except Exception:
+        logger.exception("Failed to send email (%s)", log_ref)
 
 
 def _build_plain_text(order: Order) -> str:
@@ -130,25 +155,61 @@ def _build_html(order: Order) -> str:
 
 
 def send_order_notification(order: Order) -> None:
-    if not SMTP_HOST or not SMTP_PORT or not SMTP_USERNAME or not SMTP_PASSWORD or not STORE_NOTIFICATION_EMAIL:
+    if not STORE_NOTIFICATION_EMAIL:
         logger.warning(
-            "SMTP_HOST/SMTP_PORT/SMTP_USERNAME/SMTP_PASSWORD/STORE_NOTIFICATION_EMAIL "
-            "not fully set in .env — skipping notification email for order #%s",
+            "STORE_NOTIFICATION_EMAIL not set in .env — skipping notification email for order #%s",
             order.id,
         )
         return
 
-    message = EmailMessage()
-    message["Subject"] = f"Slaider: новый заказ №{order.id}"
-    message["From"] = SMTP_FROM
-    message["To"] = STORE_NOTIFICATION_EMAIL
-    message.set_content(_build_plain_text(order))
-    message.add_alternative(_build_html(order), subtype="html")
+    _send_email(
+        subject=f"Slaider: новый заказ №{order.id}",
+        to=STORE_NOTIFICATION_EMAIL,
+        plain_text=_build_plain_text(order),
+        html=_build_html(order),
+        log_ref=f"order #{order.id} notification",
+    )
 
-    try:
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as smtp:
-            smtp.starttls()
-            smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
-            smtp.send_message(message)
-    except Exception:
-        logger.exception("Failed to send notification email for order #%s", order.id)
+
+def _build_welcome_plain_text(user: User) -> str:
+    return (
+        f"Здравствуйте, {user.name}!\n\n"
+        "Ваш аккаунт в приложении Slaider успешно создан.\n"
+        f"Email: {user.email}\n\n"
+        "Теперь вы можете входить в приложение, оформлять заказы и сохранять "
+        "товары в отложенные."
+    )
+
+
+def _build_welcome_html(user: User) -> str:
+    return f"""\
+<!doctype html>
+<html>
+  <body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;">
+    <table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #eee;">
+      <tr>
+        <td style="background:{_ACCENT};padding:20px 24px;">
+          <span style="color:#fff;font-size:18px;font-weight:700;">Slaider</span>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:24px;color:#111;font-size:14px;line-height:1.6;">
+          <p style="margin-top:0;">Здравствуйте, {escape(user.name)}!</p>
+          <p>Ваш аккаунт в приложении Slaider успешно создан.</p>
+          <p style="color:#888;">Email: {escape(user.email)}</p>
+          <p>Теперь вы можете входить в приложение, оформлять заказы и сохранять товары в отложенные.</p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>"""
+
+
+def send_welcome_email(user: User) -> None:
+    _send_email(
+        subject="Slaider: регистрация прошла успешно",
+        to=user.email,
+        plain_text=_build_welcome_plain_text(user),
+        html=_build_welcome_html(user),
+        log_ref=f"welcome email for user {user.id}",
+    )

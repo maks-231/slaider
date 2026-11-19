@@ -47,7 +47,7 @@ class User(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True)  # uuid4().hex
     name: Mapped[str] = mapped_column(String)
     email: Mapped[str] = mapped_column(String, unique=True, index=True)
-    phone: Mapped[str] = mapped_column(String)
+    phone: Mapped[str] = mapped_column(String, unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String)
     # Soft-delete, same convention as Product.is_active — WishlistItem/Order
     # reference a user by id, so deactivating must not remove the row.

@@ -82,8 +82,15 @@ class CheckoutViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            if (authRepository.currentUser.value == null) {
+            val user = authRepository.currentUser.value
+            if (user == null) {
                 _navigateToLoginEvent.emit(Unit)
+            } else {
+                // Pre-fill from the account so a returning customer doesn't
+                // retype their own name/phone on every order — still editable,
+                // just a starting point rather than a hard requirement.
+                _contactName.value = user.name
+                _contactPhone.value = user.phone
             }
         }
     }

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.admin import router as admin_router
 from app.db import SessionLocal, engine, get_db
 from app.models import Base, Category, Order, OrderItem, Product, User, WishlistItem
-from app.notifications import send_order_notification
+from app.notifications import send_order_notification, send_welcome_email
 from app.schemas import (
     CategoryOut,
     LoginRequest,
@@ -60,8 +60,21 @@ def _ensure_user_is_active_column() -> None:
         db.close()
 
 
+def _ensure_user_unique_indexes() -> None:
+    # CREATE INDEX IF NOT EXISTS is supported directly (unlike ADD COLUMN),
+    # so no try/except needed — this just no-ops on a second run. Phone
+    # wasn't unique before 2026-11-18; the data was checked clean first.
+    db = SessionLocal()
+    try:
+        db.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone ON users (phone)"))
+        db.commit()
+    finally:
+        db.close()
+
+
 _ensure_order_address_columns()
 _ensure_user_is_active_column()
+_ensure_user_unique_indexes()
 
 
 @app.get("/api/health")
@@ -71,9 +84,10 @@ def health():
 
 @app.post("/api/auth/register", response_model=TokenResponse)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.email == payload.email).first()
-    if existing is not None:
+    if db.query(User).filter(User.email == payload.email).first() is not None:
         raise HTTPException(status_code=409, detail="Email already registered")
+    if db.query(User).filter(User.phone == payload.phone).first() is not None:
+        raise HTTPException(status_code=409, detail="Phone already registered")
 
     user = User(
         id=uuid.uuid4().hex,
@@ -84,6 +98,8 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     )
     db.add(user)
     db.commit()
+
+    send_welcome_email(user)
 
     return TokenResponse(access_token=create_access_token(user.id))
 

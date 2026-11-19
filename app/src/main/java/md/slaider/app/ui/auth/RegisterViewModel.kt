@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import md.slaider.app.data.auth.AuthRepository
+import retrofit2.HttpException
+
+enum class RegisterConflictField { EMAIL, PHONE }
 
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
@@ -43,6 +46,9 @@ class RegisterViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage
 
+    private val _conflictField = MutableStateFlow<RegisterConflictField?>(null)
+    val conflictField: StateFlow<RegisterConflictField?> = _conflictField
+
     private val _registerSucceeded = MutableSharedFlow<Unit>()
     val registerSucceeded: SharedFlow<Unit> = _registerSucceeded
 
@@ -63,10 +69,13 @@ class RegisterViewModel @Inject constructor(
     fun onEmailChange(value: String) {
         _email.value = value
         _errorMessage.value = null
+        _conflictField.value = null
     }
 
     fun onPhoneChange(value: String) {
         _phone.value = value
+        _errorMessage.value = null
+        _conflictField.value = null
     }
 
     fun onPasswordChange(value: String) {
@@ -91,8 +100,24 @@ class RegisterViewModel @Inject constructor(
                 password = _password.value,
             )
                 .onSuccess { _registerSucceeded.emit(Unit) }
-                .onFailure { _errorMessage.value = "Не удалось зарегистрироваться — возможно, email уже занят" }
+                .onFailure { error ->
+                    val (message, field) = errorDetailsFor(error)
+                    _errorMessage.value = message
+                    _conflictField.value = field
+                }
             _isLoading.value = false
         }
+    }
+
+    private fun errorDetailsFor(error: Throwable): Pair<String, RegisterConflictField?> {
+        if (error is HttpException && error.code() == 409) {
+            val body = error.response()?.errorBody()?.string().orEmpty()
+            return when {
+                "Phone" in body -> "Этот номер телефона уже зарегистрирован" to RegisterConflictField.PHONE
+                "Email" in body -> "Этот email уже зарегистрирован" to RegisterConflictField.EMAIL
+                else -> "Этот email или номер телефона уже зарегистрирован" to null
+            }
+        }
+        return "Не удалось зарегистрироваться — проверьте соединение и попробуйте снова" to null
     }
 }

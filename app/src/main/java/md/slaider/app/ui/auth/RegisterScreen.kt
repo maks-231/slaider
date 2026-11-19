@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,7 @@ fun RegisterScreen(
     val agreedToTerms by viewModel.agreedToTerms.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val conflictField by viewModel.conflictField.collectAsState()
     val canSubmit by viewModel.canSubmit.collectAsState()
 
     LaunchedEffect(Unit) {
@@ -73,6 +75,7 @@ fun RegisterScreen(
                 onValueChange = viewModel::onEmailChange,
                 label = { Text("Email") },
                 singleLine = true,
+                isError = conflictField == RegisterConflictField.EMAIL,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
             )
@@ -81,6 +84,7 @@ fun RegisterScreen(
                 onValueChange = viewModel::onPhoneChange,
                 label = { Text("Телефон") },
                 singleLine = true,
+                isError = conflictField == RegisterConflictField.PHONE,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
             )
@@ -119,7 +123,8 @@ fun RegisterScreen(
                 Text(
                     text = errorMessage ?: "",
                     color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
