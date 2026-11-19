@@ -301,15 +301,41 @@ _STATUS_LABELS = {
 
 
 def _build_status_update_plain_text(order: Order, status_label: str) -> str:
-    return (
-        f"Здравствуйте, {order.contact_name}!\n\n"
-        f"Статус вашего заказа №{order.id} изменился: {status_label}.\n\n"
-        f"Сумма заказа: {order.total_lei} Lei\n"
-        f"Доставка: {order.delivery_label}"
-    )
+    lines = [
+        f"Здравствуйте, {order.contact_name}!",
+        "",
+        f"Статус вашего заказа №{order.id} изменился: {status_label}.",
+        "",
+        "Товары:",
+    ]
+    for item in order.items:
+        subtotal = item.price_lei * item.quantity
+        lines.append(f"  - {item.title} x{item.quantity} ({item.price_lei} Lei/шт) — {subtotal} Lei")
+    lines += [
+        "",
+        f"Итого: {order.total_lei} Lei",
+        f"Доставка: {order.delivery_label}",
+    ]
+    return "\n".join(lines)
 
 
 def _build_status_update_html(order: Order, status_label: str) -> str:
+    def _row(item):
+        subtotal = item.price_lei * item.quantity
+        unit_price_hint = (
+            f'<br/><span style="font-size:12px;color:#999;">{item.price_lei} Lei/шт</span>'
+            if item.quantity > 1
+            else ""
+        )
+        return f"""
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;">{escape(item.title)}{unit_price_hint}</td>
+          <td style="padding:10px 24px;border-bottom:1px solid #eee;color:#666;text-align:center;">×{item.quantity}</td>
+          <td style="padding:10px 0;border-bottom:1px solid #eee;color:#111;text-align:right;white-space:nowrap;">{subtotal} Lei</td>
+        </tr>"""
+
+    rows = "".join(_row(item) for item in order.items)
+
     return f"""\
 <!doctype html>
 <html>
@@ -324,14 +350,19 @@ def _build_status_update_html(order: Order, status_label: str) -> str:
         <td style="padding:24px;color:#111;font-size:14px;line-height:1.6;">
           <p style="margin-top:0;">Здравствуйте, {escape(order.contact_name)}!</p>
           <p>Статус вашего заказа изменился: <strong>{escape(status_label)}</strong></p>
-          <table role="presentation" width="100%" style="margin-top:16px;font-size:14px;">
+
+          <table role="presentation" width="100%" style="margin-top:16px;font-size:14px;border-collapse:collapse;">
+            {rows}
+          </table>
+
+          <table role="presentation" width="100%" style="margin-top:16px;">
             <tr>
-              <td style="color:#888;padding:4px 0;width:140px;">Сумма заказа</td>
-              <td style="color:#111;font-weight:600;">{order.total_lei} Lei</td>
+              <td style="font-size:15px;color:#111;font-weight:700;">Итого</td>
+              <td style="font-size:18px;color:{_ACCENT};font-weight:700;text-align:right;">{order.total_lei} Lei</td>
             </tr>
             <tr>
               <td style="color:#888;padding:4px 0;">Доставка</td>
-              <td style="color:#111;">{escape(order.delivery_label)}</td>
+              <td style="color:#111;text-align:right;">{escape(order.delivery_label)}</td>
             </tr>
           </table>
         </td>
