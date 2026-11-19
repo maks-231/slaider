@@ -119,6 +119,27 @@ class Order(Base):
     items: Mapped[list["OrderItem"]] = relationship(back_populates="order")
 
 
+class OrderStatusLog(Base):
+    """Append-only history of status changes for an order — one row per
+    change, including the initial PENDING row written at order creation.
+    Order.status/updated_at only ever holds the *current* value, so without
+    this table an order that goes PENDING -> DELIVERED -> CANCELLED (e.g. an
+    admin correcting a mistake) would leave no trace of the DELIVERED step
+    ever having happened. Read-only from the admin's perspective (see
+    admin.py's /admin/logs) — nothing ever updates or deletes a row here."""
+
+    __tablename__ = "order_status_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"))
+    status: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
+
+    order: Mapped["Order"] = relationship()
+
+
 class OrderItem(Base):
     __tablename__ = "order_items"
 

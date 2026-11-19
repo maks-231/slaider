@@ -7,7 +7,17 @@ from sqlalchemy.orm import Session
 
 from app.admin import router as admin_router
 from app.db import SessionLocal, engine, get_db
-from app.models import Base, CartItem, Category, Order, OrderItem, Product, User, WishlistItem
+from app.models import (
+    Base,
+    CartItem,
+    Category,
+    Order,
+    OrderItem,
+    OrderStatusLog,
+    Product,
+    User,
+    WishlistItem,
+)
 from app.notifications import send_order_notification, send_order_received_email, send_welcome_email
 from app.schemas import (
     CartItemOut,
@@ -121,10 +131,37 @@ def _ensure_timestamp_columns() -> None:
         db.close()
 
 
+def _backfill_order_status_logs() -> None:
+    # OrderStatusLog is a brand-new table (2026-11-19) — orders placed before
+    # today have no log rows at all. Give each of them one, using the order's
+    # current status/updated_at as the best available approximation of "when
+    # that status was set" (real history only exists for changes from today
+    # onward). Guarded per-order (not just "table is empty") so this stays a
+    # no-op on every later restart once real log rows start accumulating.
+    db = SessionLocal()
+    try:
+        logged_order_ids = {row[0] for row in db.query(OrderStatusLog.order_id).distinct()}
+        orders = db.query(Order).all()
+        for order in orders:
+            if order.id in logged_order_ids:
+                continue
+            db.add(
+                OrderStatusLog(
+                    order_id=order.id,
+                    status=order.status,
+                    created_at=order.updated_at or order.created_at,
+                )
+            )
+        db.commit()
+    finally:
+        db.close()
+
+
 _ensure_order_address_columns()
 _ensure_user_is_active_column()
 _ensure_user_unique_indexes()
 _ensure_timestamp_columns()
+_backfill_order_status_logs()
 
 
 @app.get("/api/health")
@@ -316,6 +353,9 @@ def create_order(
     db.add(order)
     db.commit()
     db.refresh(order)
+
+    db.add(OrderStatusLog(order_id=order.id, status=order.status))
+    db.commit()
 
     send_order_notification(order)
     send_order_received_email(order, current_user.email)

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.config import ADMIN_PASSWORD, JWT_ALGORITHM, JWT_SECRET_KEY
 from app.db import get_db
-from app.models import Order, OrderItem, User
+from app.models import Order, OrderItem, OrderStatusLog, User
 from app.notifications import send_order_status_update_email
 
 router = APIRouter(prefix="/admin")
@@ -80,7 +80,11 @@ def _toast_html(message: str) -> str:
 
 
 def _admin_nav(active: str) -> str:
-    links = [("orders", "/admin/orders", "Заказы"), ("users", "/admin/users", "Пользователи")]
+    links = [
+        ("orders", "/admin/orders", "Заказы"),
+        ("users", "/admin/users", "Пользователи"),
+        ("logs", "/admin/logs", "Логи"),
+    ]
     items = "".join(
         f'<a href="{href}" style="margin-right:16px;{"font-weight:700;" if key == active else ""}">{label}</a>'
         for key, href, label in links
@@ -392,6 +396,7 @@ def update_status(order_id: int, request: Request, status: str = Form(...), db: 
     order = db.get(Order, order_id)
     if order is not None and order.status != status:
         order.status = status
+        db.add(OrderStatusLog(order_id=order.id, status=status))
         db.commit()
 
         customer = db.get(User, order.user_id)
@@ -635,3 +640,206 @@ def toggle_user_active(user_id: str, request: Request, db: Session = Depends(get
         db.commit()
 
     return RedirectResponse(url=f"/admin/users?saved={user_id}", status_code=303)
+
+
+# column key -> (header label, sortable OrderStatusLog column, search param name)
+_LOG_COLUMNS = [
+    ("created_at", "Когда", OrderStatusLog.created_at, None),
+    ("order_id", "Заказ №", OrderStatusLog.order_id, "q_order_id"),
+    (None, "Клиент", None, "q_client"),
+    (None, "Товары", None, "q_items"),
+    ("status", "Статус", OrderStatusLog.status, "q_status"),
+    (None, "Доставка", None, "q_delivery"),
+]
+
+
+@router.get("/logs", response_class=HTMLResponse)
+def logs_page(
+    request: Request,
+    sort: str = "created_at",
+    dir: str = "desc",
+    q_order_id: str = "",
+    q_client: str = "",
+    q_items: str = "",
+    q_status: str = "",
+    q_delivery: str = "",
+    page: int = 1,
+    page_size: int = _DEFAULT_PAGE_SIZE,
+    db: Session = Depends(get_db),
+):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    # One row per status change (incl. the initial PENDING row written at
+    # creation, see OrderStatusLog's docstring) — joined to Order for the
+    # client/items/delivery details, which the log table itself doesn't
+    # snapshot since those don't change between an order's status changes.
+    query = db.query(OrderStatusLog).join(Order, Order.id == OrderStatusLog.order_id)
+
+    if q_order_id:
+        query = query.filter(cast(OrderStatusLog.order_id, String).like(f"%{q_order_id}%"))
+    if q_client:
+        like = f"%{q_client}%"
+        query = query.filter(or_(Order.contact_name.ilike(like), Order.contact_phone.ilike(like)))
+    if q_items:
+        query = query.filter(Order.items.any(OrderItem.title.ilike(f"%{q_items}%")))
+    if q_status:
+        query = query.filter(OrderStatusLog.status == q_status)
+    if q_delivery:
+        query = query.filter(Order.delivery_label.ilike(f"%{q_delivery}%"))
+
+    sortable = {key: col for key, _, col, _ in _LOG_COLUMNS if key is not None}
+    sort_col = sortable.get(sort, OrderStatusLog.created_at)
+    dir = "asc" if dir == "asc" else "desc"
+    order_expr = sort_col.asc() if dir == "asc" else sort_col.desc()
+
+    if page_size not in _PAGE_SIZES:
+        page_size = _DEFAULT_PAGE_SIZE
+    total_count = query.count()
+    total_pages = max(1, -(-total_count // page_size))
+    page = max(1, min(page, total_pages))
+
+    logs = query.order_by(order_expr).offset((page - 1) * page_size).limit(page_size).all()
+
+    shown_from = (page - 1) * page_size + 1 if total_count else 0
+    shown_to = min(page * page_size, total_count)
+
+    current_params = {
+        "q_order_id": q_order_id, "q_client": q_client, "q_items": q_items,
+        "q_status": q_status, "q_delivery": q_delivery,
+        "sort": sort, "dir": dir, "page_size": page_size,
+    }
+
+    def _header_cell(key, label):
+        if key is None:
+            return f"<th>{label}</th>"
+        next_dir = "asc" if (sort == key and dir == "desc") else "desc"
+        arrow = (" ▲" if dir == "asc" else " ▼") if sort == key else ""
+        qs = _build_query(current_params, sort=key, dir=next_dir)
+        return f'<th><a href="/admin/logs?{qs}">{label}{arrow}</a></th>'
+
+    headers_html = "".join(_header_cell(key, label) for key, label, _, _ in _LOG_COLUMNS)
+
+    status_options = "".join(
+        f'<option value="{s}"{" selected" if s == q_status else ""}>{s}</option>' for s in _STATUSES
+    )
+    filter_cells = f"""
+      <td class="filters"></td>
+      <td class="filters"><input form="searchForm" name="q_order_id" value="{escape(q_order_id)}"></td>
+      <td class="filters"><input form="searchForm" name="q_client" value="{escape(q_client)}" placeholder="имя/телефон"></td>
+      <td class="filters"><input form="searchForm" name="q_items" value="{escape(q_items)}" placeholder="товар"></td>
+      <td class="filters">
+        <select form="searchForm" name="q_status"><option value="">Все</option>{status_options}</select>
+      </td>
+      <td class="filters"><input form="searchForm" name="q_delivery" value="{escape(q_delivery)}"></td>
+    """
+
+    rows = []
+    for log in logs:
+        order = log.order
+        items_html = "<br>".join(f"{escape(item.title)} ×{item.quantity}" for item in order.items)
+        delivery_html = escape(order.delivery_label)
+        if order.delivery_address:
+            delivery_html += f'<br><span style="color:#888;font-size:12px;">{escape(order.delivery_address)}</span>'
+        if order.clarify_address_with_operator:
+            delivery_html += '<br><span style="color:#2563EB;font-size:12px;">Уточнить адрес по телефону</span>'
+        rows.append(f"""
+        <tr>
+          <td>{log.created_at.strftime("%Y-%m-%d %H:%M")}</td>
+          <td><a href="/admin/orders?q_id={order.id}">№{order.id}</a></td>
+          <td>{escape(order.contact_name)}<br><a href="tel:{escape(order.contact_phone)}">{escape(order.contact_phone)}</a></td>
+          <td>{items_html}</td>
+          <td>{escape(log.status)}</td>
+          <td>{delivery_html}</td>
+        </tr>""")
+
+    no_results_html = (
+        '<tr><td colspan="6" style="text-align:center;color:#888;padding:24px;">Ничего не найдено</td></tr>'
+        if not logs else ""
+    )
+
+    def _page_link(target_page, label):
+        disabled = target_page < 1 or target_page > total_pages or target_page == page
+        if disabled:
+            return f'<span style="color:#bbb;padding:4px 10px;">{label}</span>'
+        qs = _build_query(current_params, page=target_page)
+        return f'<a href="/admin/logs?{qs}" style="padding:4px 10px;">{label}</a>'
+
+    page_size_options = "".join(
+        f'<option value="{s}"{" selected" if s == page_size else ""}>{s} на странице</option>'
+        for s in _PAGE_SIZES
+    )
+    footer_html = f"""
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:14px;color:#555;flex-wrap:wrap;gap:8px;">
+        <div>Показано {shown_from}–{shown_to} из {total_count}</div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          {_page_link(page - 1, "← Пред.")}
+          <span style="padding:0 8px;">Стр. {page} из {total_pages}</span>
+          {_page_link(page + 1, "След. →")}
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <select form="searchForm" name="page_size">{page_size_options}</select>
+          <a class="btn" href="/admin/logs">Сбросить фильтры</a>
+        </div>
+      </div>
+    """
+
+    return f"""\
+<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — логи</title>
+<style>{_PAGE_STYLE}</style></head><body>
+  <div class="top">
+    <div>
+      {_admin_nav("logs")}
+      <h2>Логи заказов (<span id="logCount">{total_count}</span>)</h2>
+    </div>
+    <a href="/admin/logout">Выйти</a>
+  </div>
+  <form id="searchForm" method="get" action="/admin/logs">
+    <input type="hidden" name="sort" value="{escape(sort)}">
+    <input type="hidden" name="dir" value="{escape(dir)}">
+  </form>
+  <table>
+    <thead>
+      <tr id="headerRow">{headers_html}</tr>
+      <tr>{filter_cells}</tr>
+    </thead>
+    <tbody id="resultsBody">
+      {"".join(rows)}
+      {no_results_html}
+    </tbody>
+  </table>
+  <div id="paginationBar">{footer_html}</div>
+  <script>
+    const form = document.getElementById('searchForm');
+    let debounceTimer;
+
+    function applyFilters() {{
+      const params = new URLSearchParams(new FormData(form));
+      const url = '/admin/logs?' + params.toString();
+      fetch(url)
+        .then((r) => r.text())
+        .then((html) => {{
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          document.getElementById('headerRow').innerHTML = doc.getElementById('headerRow').innerHTML;
+          document.getElementById('resultsBody').innerHTML = doc.getElementById('resultsBody').innerHTML;
+          document.getElementById('logCount').textContent = doc.getElementById('logCount').textContent;
+          document.getElementById('paginationBar').innerHTML = doc.getElementById('paginationBar').innerHTML;
+          history.replaceState(null, '', url);
+        }});
+    }}
+
+    document.addEventListener('input', (e) => {{
+      if (e.target.matches('[form="searchForm"]') && e.target.tagName !== 'SELECT') {{
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(applyFilters, 400);
+      }}
+    }});
+    document.addEventListener('change', (e) => {{
+      if (e.target.matches('[form="searchForm"]')) {{
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(applyFilters, 0);
+      }}
+    }});
+  </script>
+</body></html>"""
