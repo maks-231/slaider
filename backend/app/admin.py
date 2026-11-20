@@ -125,13 +125,22 @@ def login_page(error: bool = False):
     error_html = '<p style="color:#c0392b;">Неверный пароль.</p>' if error else ""
     return f"""\
 <!doctype html><html><head><meta charset="utf-8"><title>Slaider admin</title>
-<style>{_PAGE_STYLE}</style></head><body>
-  <h2>Вход в админку заказов</h2>
-  {error_html}
-  <form method="post" action="/admin/login">
-    <input type="password" name="password" placeholder="Пароль" autofocus>
-    <button type="submit">Войти</button>
-  </form>
+<style>{_PAGE_STYLE}
+  .login-wrap{{display:flex;align-items:center;justify-content:center;min-height:100vh;}}
+  .login-box{{background:#fff;border-radius:12px;padding:32px;width:280px;box-shadow:0 4px 16px rgba(0,0,0,.08);text-align:center;}}
+  .login-box input[type=password]{{width:100%;box-sizing:border-box;margin-bottom:12px;}}
+  .login-box button{{width:100%;padding:10px;}}
+</style></head><body>
+  <div class="login-wrap">
+    <div class="login-box">
+      <h2>Вход в админку заказов</h2>
+      {error_html}
+      <form method="post" action="/admin/login">
+        <input type="password" name="password" placeholder="Пароль" autofocus>
+        <button type="submit">Войти</button>
+      </form>
+    </div>
+  </div>
 </body></html>"""
 
 
