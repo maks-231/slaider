@@ -8,7 +8,7 @@ import md.slaider.app.data.local.catalog.ProductEntity
 
 @Database(
     entities = [CartItemEntity::class, CategoryEntity::class, ProductEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

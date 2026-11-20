@@ -55,7 +55,85 @@ def _guess_brand(title: str) -> str | None:
     return None
 
 
-def fetch_products_for_categories(db: Session, category_ids: list[int]) -> list[dict]:
+def build_subcategory_titles(db: Session, roots: list[int]) -> dict[int, str | None]:
+    """Maps every real category_id under each root to a useful "subcategory"
+    bucket title, using one of two strategies depending on how many CS-Cart
+    roots this app category has:
+
+    - **Single root** (e.g. "Комплектующие" -> [83976]): the root itself is
+      a broad umbrella, so the useful split is one level down — its depth-1
+      descendant's title ("Жесткие диски"/"Мониторы"/"Материнская
+      плата"/...). Going all the way to the real leaf (the first version of
+      this) produced 71 near-unusable, often brand-named buckets instead
+      (e.g. "DELL"/"Asus"/"Samsung" as monitor-brand leaves, duplicating the
+      existing brand filter).
+    - **Multiple roots** (e.g. audio -> [3209 "Наушники", 2262 "Колонки",
+      95742 "Bluetooth Наушники"], or appliances -> ["Крупнобытовая
+      техника", "Мелкобытовая техника", "COMFORT / Кондиционеры"]): the
+      roots themselves already split by product type — these app
+      categories were deliberately mapped to several roots for exactly that
+      reason (see category_map.py). Going a level deeper here lands on
+      brand-level leaves instead (e.g. "Hoco"/"Sennheiser" under
+      "Наушники"), so the root's own title is the useful bucket, regardless
+      of how deep the product's actual leaf category sits.
+
+    Confirmed by inspecting the real id_path tree directly against
+    slaider_cscart for both shapes before picking this rule.
+    """
+    if not roots:
+        return {}
+
+    # A root's own id_path includes its full ancestor chain (e.g. "3111/3209"
+    # for the audio root 3209, which hangs under parent 3111) — not just the
+    # bare id — same gotcha expand_category_roots() already guards against.
+    # Resolve each root's real id_path first, then match descendants by that.
+    root_paths = dict(
+        db.execute(
+            text("SELECT category_id, id_path FROM cscart_categories WHERE category_id IN :roots"),
+            {"roots": tuple(roots)},
+        ).fetchall()
+    )
+
+    rows = db.execute(
+        text(
+            """
+            SELECT c.category_id, c.id_path, cd.category
+            FROM cscart_categories c
+            JOIN cscart_category_descriptions cd
+                ON cd.category_id = c.category_id AND cd.lang_code = 'ru'
+            """
+        )
+    ).fetchall()
+
+    by_path = {row.id_path: row.category for row in rows}
+    result: dict[int, str | None] = {}
+    single_root = len(roots) == 1
+
+    for root in roots:
+        root_path = root_paths.get(root)
+        if root_path is None:
+            continue
+        root_title = by_path.get(root_path)
+        for row in rows:
+            if row.id_path == root_path:
+                # Filed directly on the root: with one root that's the whole
+                # umbrella itself (no finer bucket); with several roots the
+                # root's own title already is the finer bucket.
+                result[row.category_id] = None if single_root else root_title
+            elif row.id_path.startswith(root_path + "/"):
+                if single_root:
+                    relative = row.id_path[len(root_path) + 1 :]
+                    depth1_path = f"{root_path}/{relative.split('/')[0]}"
+                    result[row.category_id] = by_path.get(depth1_path)
+                else:
+                    result[row.category_id] = root_title
+
+    return result
+
+
+def fetch_products_for_categories(
+    db: Session, category_ids: list[int], subcategory_titles: dict[int, str | None]
+) -> list[dict]:
     """Returns product dicts in the same shape as scraper.product_detail.parse_product()."""
     if not category_ids:
         return []
@@ -70,7 +148,8 @@ def fetch_products_for_categories(db: Session, category_ids: list[int]) -> list[
                 d.product AS title,
                 d.full_description,
                 d.short_description,
-                i.image_path
+                i.image_path,
+                pc.category_id AS matched_category_id
             FROM cscart_products p
             JOIN cscart_product_descriptions d
                 ON d.product_id = p.product_id AND d.lang_code = 'ru'
@@ -108,6 +187,7 @@ def fetch_products_for_categories(db: Session, category_ids: list[int]) -> list[
             {
                 "id": str(row.product_id),
                 "brand": _guess_brand(row.title),
+                "subcategory": subcategory_titles.get(row.matched_category_id),
                 "title": row.title,
                 "price_lei": price_lei,
                 "availability": "IN_STOCK" if row.amount and row.amount > 0 else "ON_ORDER",

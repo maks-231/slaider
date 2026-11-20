@@ -8,6 +8,7 @@ fun ProductDto.toDomain() = Product(
     id = id,
     categoryId = categoryId,
     brand = brand,
+    subcategory = subcategory,
     title = title,
     priceLei = priceLei,
     availability = runCatching { Availability.valueOf(availability) }.getOrDefault(Availability.ON_ORDER),

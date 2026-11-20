@@ -40,21 +40,41 @@ class ProductListViewModel @Inject constructor(
         .map { products -> products.mapNotNull { it.brand }.distinct().sorted() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    // Narrows a broad, heterogeneous category (e.g. "Комплектующие" mixing
+    // RAM/monitors/HDDs/GPUs) the same way brand already narrows laptops —
+    // unlike brand (regex-guessed from the title), this comes straight from
+    // the real CS-Cart leaf category, so it's exact, not a guess.
+    val subcategories: StateFlow<List<String>> = allProducts
+        .map { products -> products.mapNotNull { it.subcategory }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val _selectedBrand = MutableStateFlow<String?>(null)
     val selectedBrand: StateFlow<String?> = _selectedBrand
+
+    private val _selectedSubcategory = MutableStateFlow<String?>(null)
+    val selectedSubcategory: StateFlow<String?> = _selectedSubcategory
 
     private val _sortOption = MutableStateFlow(SortOption.PRICE_ASC)
     val sortOption: StateFlow<SortOption> = _sortOption
 
+    private data class Filters(val brand: String?, val subcategory: String?, val sort: SortOption)
+
+    private val filters: StateFlow<Filters> = combine(
+        _selectedBrand,
+        _selectedSubcategory,
+        _sortOption,
+    ) { brand, subcategory, sort -> Filters(brand, subcategory, sort) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Filters(null, null, SortOption.PRICE_ASC))
+
     val displayedProducts: StateFlow<List<Product>> = combine(
         allProducts,
-        _selectedBrand,
-        _sortOption,
-    ) { products, brand, sort ->
+        filters,
+    ) { products, filter ->
         products
-            .filter { brand == null || it.brand == brand }
+            .filter { filter.brand == null || it.brand == filter.brand }
+            .filter { filter.subcategory == null || it.subcategory == filter.subcategory }
             .let { list ->
-                when (sort) {
+                when (filter.sort) {
                     SortOption.PRICE_ASC -> list.sortedBy { it.priceLei ?: Int.MAX_VALUE }
                     SortOption.PRICE_DESC -> list.sortedByDescending { it.priceLei ?: Int.MIN_VALUE }
                 }
@@ -69,6 +89,10 @@ class ProductListViewModel @Inject constructor(
 
     fun onBrandSelected(brand: String?) {
         _selectedBrand.value = brand
+    }
+
+    fun onSubcategorySelected(subcategory: String?) {
+        _selectedSubcategory.value = subcategory
     }
 
     fun onSortSelected(option: SortOption) {

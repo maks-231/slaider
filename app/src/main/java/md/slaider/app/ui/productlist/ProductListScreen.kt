@@ -43,10 +43,12 @@ fun ProductListScreen(
     viewModel: ProductListViewModel = hiltViewModel(),
 ) {
     val selectedBrand by viewModel.selectedBrand.collectAsState()
+    val selectedSubcategory by viewModel.selectedSubcategory.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
     val products by viewModel.displayedProducts.collectAsState()
     val category by viewModel.category.collectAsState()
     val brands by viewModel.brands.collectAsState()
+    val subcategories by viewModel.subcategories.collectAsState()
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -68,6 +70,28 @@ fun ProductListScreen(
             color = SlaiderTextSecondary,
             modifier = Modifier.padding(top = 8.dp),
         )
+
+        if (subcategories.size > 1) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(top = 16.dp),
+            ) {
+                item {
+                    FilterChip(
+                        selected = selectedSubcategory == null,
+                        onClick = { viewModel.onSubcategorySelected(null) },
+                        label = { Text("Все") },
+                    )
+                }
+                items(subcategories) { subcategory ->
+                    FilterChip(
+                        selected = selectedSubcategory == subcategory,
+                        onClick = { viewModel.onSubcategorySelected(subcategory) },
+                        label = { Text(subcategory) },
+                    )
+                }
+            }
+        }
 
         if (brands.size > 1) {
             LazyRow(

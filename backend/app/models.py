@@ -24,6 +24,14 @@ class Product(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True)  # CS-Cart product id (sku)
     category_id: Mapped[str] = mapped_column(ForeignKey("categories.id"))
     brand: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The real CS-Cart leaf category's title (e.g. "Жесткие диски", "Мониторы"
+    # for a product in app category "components") — added 2026-11-20 so a
+    # broad, heterogeneous app category (e.g. "Комплектующие" mixing RAM,
+    # monitors, HDDs, GPUs) can be narrowed down, the same way the brand
+    # filter already narrows laptops. Unlike brand (regex-guessed from the
+    # title), this is read directly from cscart_products_categories — no
+    # guessing involved.
+    subcategory: Mapped[str | None] = mapped_column(String, nullable=True)
     title: Mapped[str] = mapped_column(String)
     price_lei: Mapped[int | None] = mapped_column(Integer, nullable=True)
     availability: Mapped[str] = mapped_column(String)  # "IN_STOCK" | "ON_ORDER"

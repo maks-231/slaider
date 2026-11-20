@@ -13,13 +13,18 @@ from app.db import SessionLocal, engine
 from app.models import Base, Category, Product
 from app.sync.category_map import CATEGORY_ROOTS
 from app.sync.cscart_db import CscartSessionLocal
-from app.sync.queries import expand_category_roots, fetch_products_for_categories
+from app.sync.queries import (
+    build_subcategory_titles,
+    expand_category_roots,
+    fetch_products_for_categories,
+)
 
 # Keeps the old app category titles/icons — only the product source changes.
 from app.config import CATEGORY_MAP
 
 _TRACKED_FIELDS = (
     "brand",
+    "subcategory",
     "title",
     "price_lei",
     "availability",
@@ -69,7 +74,8 @@ def run() -> None:
             print(f"\n== {title} ({category_id}) ==")
 
             real_category_ids = expand_category_roots(cscart_db, roots)
-            products = fetch_products_for_categories(cscart_db, real_category_ids)
+            subcategory_titles = build_subcategory_titles(cscart_db, roots)
+            products = fetch_products_for_categories(cscart_db, real_category_ids, subcategory_titles)
             print(f"  found {len(products)} products in {len(real_category_ids)} real categories")
 
             seen_ids: set[str] = set()

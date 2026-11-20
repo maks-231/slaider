@@ -17,6 +17,7 @@ class ProductOut(BaseModel):
     id: str
     category_id: str
     brand: str | None
+    subcategory: str | None
     title: str
     price_lei: int | None
     availability: str

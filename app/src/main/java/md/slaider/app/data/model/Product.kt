@@ -14,6 +14,7 @@ data class Product(
     val id: String,
     val categoryId: String,
     val brand: String?,
+    val subcategory: String?,
     val title: String,
     val priceLei: Int?,
     val availability: Availability,

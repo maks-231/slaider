@@ -8,6 +8,7 @@ data class ProductDto(
     val id: String,
     @SerialName("category_id") val categoryId: String,
     val brand: String?,
+    val subcategory: String?,
     val title: String,
     @SerialName("price_lei") val priceLei: Int?,
     val availability: String,

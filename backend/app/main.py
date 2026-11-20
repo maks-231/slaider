@@ -72,6 +72,17 @@ def _ensure_user_is_active_column() -> None:
         db.close()
 
 
+def _ensure_product_subcategory_column() -> None:
+    db = SessionLocal()
+    try:
+        db.execute(text("ALTER TABLE products ADD COLUMN subcategory VARCHAR"))
+        db.commit()
+    except OperationalError:
+        db.rollback()
+    finally:
+        db.close()
+
+
 def _ensure_user_unique_indexes() -> None:
     # CREATE INDEX IF NOT EXISTS is supported directly (unlike ADD COLUMN),
     # so no try/except needed — this just no-ops on a second run. Phone
@@ -159,6 +170,7 @@ def _backfill_order_status_logs() -> None:
 
 _ensure_order_address_columns()
 _ensure_user_is_active_column()
+_ensure_product_subcategory_column()
 _ensure_user_unique_indexes()
 _ensure_timestamp_columns()
 _backfill_order_status_logs()
@@ -394,6 +406,7 @@ def list_categories(db: Session = Depends(get_db)):
 def list_category_products(
     category_id: str,
     brand: str | None = None,
+    subcategory: str | None = None,
     db: Session = Depends(get_db),
 ):
     if db.get(Category, category_id) is None:
@@ -404,6 +417,8 @@ def list_category_products(
     )
     if brand:
         query = query.filter(Product.brand == brand)
+    if subcategory:
+        query = query.filter(Product.subcategory == subcategory)
     return query.all()
 
 
