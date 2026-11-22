@@ -48,31 +48,64 @@ class ProductListViewModel @Inject constructor(
         .map { products -> products.mapNotNull { it.subcategory }.distinct().sorted() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _selectedBrand = MutableStateFlow<String?>(null)
-    val selectedBrand: StateFlow<String?> = _selectedBrand
+    // Storage/memory capacity (e.g. "512 GB", "1 TB"), regex-guessed from the title the
+    // same way brand is — there's no dedicated backend field for it. Naturally only
+    // appears (size > 1) for categories that actually sell disks/RAM/flash storage.
+    val capacities: StateFlow<List<String>> = allProducts
+        .map { products -> products.mapNotNull { extractCapacity(it.title) }.distinct().sortedBy { capacitySortKey(it) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _selectedSubcategory = MutableStateFlow<String?>(null)
-    val selectedSubcategory: StateFlow<String?> = _selectedSubcategory
+    // Disk/memory type (SSD, HDD, DDR3/4/5...), same regex-guessed-from-title approach
+    // as capacity — naturally only appears for categories that sell disks/RAM.
+    val types: StateFlow<List<String>> = allProducts
+        .map { products -> products.mapNotNull { extractType(it.title) }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _selectedBrands = MutableStateFlow<Set<String>>(emptySet())
+    val selectedBrands: StateFlow<Set<String>> = _selectedBrands
+
+    private val _selectedSubcategories = MutableStateFlow<Set<String>>(emptySet())
+    val selectedSubcategories: StateFlow<Set<String>> = _selectedSubcategories
+
+    private val _selectedCapacities = MutableStateFlow<Set<String>>(emptySet())
+    val selectedCapacities: StateFlow<Set<String>> = _selectedCapacities
+
+    private val _selectedTypes = MutableStateFlow<Set<String>>(emptySet())
+    val selectedTypes: StateFlow<Set<String>> = _selectedTypes
 
     private val _sortOption = MutableStateFlow(SortOption.PRICE_ASC)
     val sortOption: StateFlow<SortOption> = _sortOption
 
-    private data class Filters(val brand: String?, val subcategory: String?, val sort: SortOption)
+    private data class Filters(
+        val brands: Set<String>,
+        val subcategories: Set<String>,
+        val capacities: Set<String>,
+        val types: Set<String>,
+        val sort: SortOption,
+    )
 
     private val filters: StateFlow<Filters> = combine(
-        _selectedBrand,
-        _selectedSubcategory,
+        combine(_selectedBrands, _selectedSubcategories, _selectedCapacities) { brands, subcategories, capacities ->
+            Triple(brands, subcategories, capacities)
+        },
+        _selectedTypes,
         _sortOption,
-    ) { brand, subcategory, sort -> Filters(brand, subcategory, sort) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Filters(null, null, SortOption.PRICE_ASC))
+    ) { (brands, subcategories, capacities), types, sort -> Filters(brands, subcategories, capacities, types, sort) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            Filters(emptySet(), emptySet(), emptySet(), emptySet(), SortOption.PRICE_ASC),
+        )
 
     val displayedProducts: StateFlow<List<Product>> = combine(
         allProducts,
         filters,
     ) { products, filter ->
         products
-            .filter { filter.brand == null || it.brand == filter.brand }
-            .filter { filter.subcategory == null || it.subcategory == filter.subcategory }
+            .filter { filter.brands.isEmpty() || it.brand in filter.brands }
+            .filter { filter.subcategories.isEmpty() || it.subcategory in filter.subcategories }
+            .filter { filter.capacities.isEmpty() || extractCapacity(it.title) in filter.capacities }
+            .filter { filter.types.isEmpty() || extractType(it.title) in filter.types }
             .let { list ->
                 when (filter.sort) {
                     SortOption.PRICE_ASC -> list.sortedBy { it.priceLei ?: Int.MAX_VALUE }
@@ -87,15 +120,58 @@ class ProductListViewModel @Inject constructor(
         }
     }
 
-    fun onBrandSelected(brand: String?) {
-        _selectedBrand.value = brand
+    fun onBrandToggled(brand: String) {
+        _selectedBrands.value = _selectedBrands.value.toggled(brand)
     }
 
-    fun onSubcategorySelected(subcategory: String?) {
-        _selectedSubcategory.value = subcategory
+    fun onSubcategoryToggled(subcategory: String) {
+        _selectedSubcategories.value = _selectedSubcategories.value.toggled(subcategory)
+    }
+
+    fun onCapacityToggled(capacity: String) {
+        _selectedCapacities.value = _selectedCapacities.value.toggled(capacity)
+    }
+
+    fun onTypeToggled(type: String) {
+        _selectedTypes.value = _selectedTypes.value.toggled(type)
     }
 
     fun onSortSelected(option: SortOption) {
         _sortOption.value = option
+    }
+
+    private fun Set<String>.toggled(value: String): Set<String> =
+        if (value in this) this - value else this + value
+
+    private companion object {
+        private val CAPACITY_REGEX = Regex("""(\d+)\s*(TB|GB|ТБ|ГБ)""", RegexOption.IGNORE_CASE)
+        private val MEMORY_TYPE_REGEX = Regex("""\bDDR[2-5]\b""", RegexOption.IGNORE_CASE)
+        private val DISK_TYPE_REGEX = Regex("""\b(SSD|HDD)\b""", RegexOption.IGNORE_CASE)
+        private val INTERFACE_TYPE_REGEX = Regex("""\b(NVMe|SATA)\b""", RegexOption.IGNORE_CASE)
+
+        fun extractCapacity(title: String): String? {
+            val match = CAPACITY_REGEX.find(title) ?: return null
+            val number = match.groupValues[1]
+            val unit = when (match.groupValues[2].uppercase()) {
+                "ТБ" -> "TB"
+                "ГБ" -> "GB"
+                else -> match.groupValues[2].uppercase()
+            }
+            return "$number $unit"
+        }
+
+        fun capacitySortKey(label: String): Long {
+            val (number, unit) = label.split(" ")
+            val multiplier = if (unit == "TB") 1024L else 1L
+            return (number.toLongOrNull() ?: 0L) * multiplier
+        }
+
+        // Priority: memory type (DDR*) > disk type (SSD/HDD) > interface as a fallback
+        // (NVMe/SATA) — most disk titles mention SSD/HDD explicitly alongside the
+        // interface, so SSD/HDD is the more meaningful "type" when both are present.
+        fun extractType(title: String): String? =
+            MEMORY_TYPE_REGEX.find(title)?.value?.uppercase()
+                ?: DISK_TYPE_REGEX.find(title)?.value?.uppercase()
+                ?: INTERFACE_TYPE_REGEX.find(title)?.value?.uppercase()
     }
 }

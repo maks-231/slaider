@@ -24,7 +24,7 @@ interface CatalogDao {
         upsertCategories(categories)
     }
 
-    @Query("SELECT * FROM categories ORDER BY title")
+    @Query("SELECT * FROM categories ORDER BY CASE WHEN id = 'phones' THEN 0 ELSE 1 END, title")
     fun observeCategories(): Flow<List<CategoryEntity>>
 
     @Upsert

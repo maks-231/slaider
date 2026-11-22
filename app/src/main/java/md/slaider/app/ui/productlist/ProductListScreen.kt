@@ -1,6 +1,7 @@
 package md.slaider.app.ui.productlist
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,19 +10,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,9 +35,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import md.slaider.app.ui.common.ProductGridCard
+import md.slaider.app.ui.common.toIllustrationRes
+import md.slaider.app.ui.theme.SlaiderBackground
+import md.slaider.app.ui.theme.SlaiderBorder
+import md.slaider.app.ui.theme.SlaiderTextPrimary
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
 @Composable
@@ -42,13 +52,17 @@ fun ProductListScreen(
     onProductClick: (String) -> Unit,
     viewModel: ProductListViewModel = hiltViewModel(),
 ) {
-    val selectedBrand by viewModel.selectedBrand.collectAsState()
-    val selectedSubcategory by viewModel.selectedSubcategory.collectAsState()
+    val selectedBrands by viewModel.selectedBrands.collectAsState()
+    val selectedSubcategories by viewModel.selectedSubcategories.collectAsState()
+    val selectedCapacities by viewModel.selectedCapacities.collectAsState()
+    val selectedTypes by viewModel.selectedTypes.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
     val products by viewModel.displayedProducts.collectAsState()
     val category by viewModel.category.collectAsState()
     val brands by viewModel.brands.collectAsState()
     val subcategories by viewModel.subcategories.collectAsState()
+    val capacities by viewModel.capacities.collectAsState()
+    val types by viewModel.types.collectAsState()
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -59,9 +73,19 @@ fun ProductListScreen(
             IconButton(onClick = onBack, modifier = Modifier.padding(end = 0.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
             }
+            category?.icon?.let { icon ->
+                Image(
+                    painter = painterResource(icon.toIllustrationRes()),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                )
+            }
             Text(
                 text = category?.title ?: "",
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 8.dp),
             )
         }
         Text(
@@ -71,45 +95,53 @@ fun ProductListScreen(
             modifier = Modifier.padding(top = 8.dp),
         )
 
-        if (subcategories.size > 1) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(top = 16.dp),
+        if (subcategories.size > 1 || brands.size > 1) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             ) {
-                item {
-                    FilterChip(
-                        selected = selectedSubcategory == null,
-                        onClick = { viewModel.onSubcategorySelected(null) },
-                        label = { Text("Все") },
+                if (subcategories.size > 1) {
+                    MultiSelectDropdown(
+                        label = "Категория",
+                        options = subcategories,
+                        selected = selectedSubcategories,
+                        onToggle = viewModel::onSubcategoryToggled,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                items(subcategories) { subcategory ->
-                    FilterChip(
-                        selected = selectedSubcategory == subcategory,
-                        onClick = { viewModel.onSubcategorySelected(subcategory) },
-                        label = { Text(subcategory) },
+                if (brands.size > 1) {
+                    MultiSelectDropdown(
+                        label = "Бренд",
+                        options = brands,
+                        selected = selectedBrands,
+                        onToggle = viewModel::onBrandToggled,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
 
-        if (brands.size > 1) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 16.dp),
+        if (capacities.size > 1 || types.size > 1) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             ) {
-                item {
-                    FilterChip(
-                        selected = selectedBrand == null,
-                        onClick = { viewModel.onBrandSelected(null) },
-                        label = { Text("Все") },
+                if (types.size > 1) {
+                    MultiSelectDropdown(
+                        label = "Тип",
+                        options = types,
+                        selected = selectedTypes,
+                        onToggle = viewModel::onTypeToggled,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                items(brands) { brand ->
-                    FilterChip(
-                        selected = selectedBrand == brand,
-                        onClick = { viewModel.onBrandSelected(brand) },
-                        label = { Text(brand) },
+                if (capacities.size > 1) {
+                    MultiSelectDropdown(
+                        label = "Объём",
+                        options = capacities,
+                        selected = selectedCapacities,
+                        onToggle = viewModel::onCapacityToggled,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -126,13 +158,31 @@ fun ProductListScreen(
                 color = SlaiderTextSecondary,
             )
             Box {
-                Text(
-                    text = "Сортировка: ${sortOption.label} ▾",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable { sortMenuExpanded = true },
-                )
-                DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                OutlinedButton(
+                    onClick = { sortMenuExpanded = true },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SlaiderTextPrimary),
+                    border = BorderStroke(1.dp, SlaiderBorder),
+                ) {
+                    Text(
+                        text = "Сортировка: ${sortOption.label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                DropdownMenu(
+                    expanded = sortMenuExpanded,
+                    onDismissRequest = { sortMenuExpanded = false },
+                    containerColor = SlaiderBackground,
+                ) {
                     SortOption.entries.forEach { option ->
                         DropdownMenuItem(
                             text = { Text(option.label) },
@@ -163,6 +213,62 @@ fun ProductListScreen(
                 items(products, key = { it.id }) { product ->
                     ProductGridCard(product = product, onClick = { onProductClick(product.id) })
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MultiSelectDropdown(
+    label: String,
+    options: List<String>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val summary = when {
+        selected.isEmpty() -> "Все"
+        else -> selected.joinToString(", ")
+    }
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = SlaiderTextPrimary),
+            border = BorderStroke(1.dp, SlaiderBorder),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = "$label: $summary",
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(
+                imageVector = Icons.Filled.ArrowDropDown,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = SlaiderBackground,
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    leadingIcon = {
+                        Checkbox(
+                            checked = option in selected,
+                            onCheckedChange = { onToggle(option) },
+                        )
+                    },
+                    onClick = { onToggle(option) },
+                )
             }
         }
     }

@@ -67,6 +67,12 @@ SMTP_PASSWORD = _smtp_password_raw.replace(" ", "") if _smtp_password_raw else N
 SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USERNAME)
 STORE_NOTIFICATION_EMAIL = os.getenv("STORE_NOTIFICATION_EMAIL")
 
+# Push notifications (order status changes, Phase 4) via Firebase Cloud
+# Messaging. Path to the Firebase service-account JSON key (Firebase Console
+# -> Project Settings -> Service Accounts -> Generate new private key). No
+# default — same "skip and log, never raise" posture as SMTP above if unset.
+FIREBASE_CREDENTIALS_PATH = os.getenv("FIREBASE_CREDENTIALS_PATH")
+
 # Safety net so a single huge real category (e.g. "компьютеры и
 # комплектующие" has 200+ products across all its sub-parts) can't make a
 # scrape run unbounded. Generous enough to give the app a real, varied

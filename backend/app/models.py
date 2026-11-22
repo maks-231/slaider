@@ -60,6 +60,10 @@ class User(Base):
     # Soft-delete, same convention as Product.is_active — WishlistItem/Order
     # reference a user by id, so deactivating must not remove the row.
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Firebase Cloud Messaging registration token for push notifications
+    # (Phase 4, order-status pushes). One device per user for now — a new
+    # login/token overwrites the old one, no multi-device fan-out yet.
+    fcm_token: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )

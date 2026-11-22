@@ -23,6 +23,7 @@ from app.schemas import (
     CartItemOut,
     CartSetQuantityRequest,
     CategoryOut,
+    FcmTokenRequest,
     LoginRequest,
     OrderCreateRequest,
     OrderOut,
@@ -76,6 +77,17 @@ def _ensure_product_subcategory_column() -> None:
     db = SessionLocal()
     try:
         db.execute(text("ALTER TABLE products ADD COLUMN subcategory VARCHAR"))
+        db.commit()
+    except OperationalError:
+        db.rollback()
+    finally:
+        db.close()
+
+
+def _ensure_user_fcm_token_column() -> None:
+    db = SessionLocal()
+    try:
+        db.execute(text("ALTER TABLE users ADD COLUMN fcm_token VARCHAR"))
         db.commit()
     except OperationalError:
         db.rollback()
@@ -170,6 +182,7 @@ def _backfill_order_status_logs() -> None:
 
 _ensure_order_address_columns()
 _ensure_user_is_active_column()
+_ensure_user_fcm_token_column()
 _ensure_product_subcategory_column()
 _ensure_user_unique_indexes()
 _ensure_timestamp_columns()
@@ -234,6 +247,18 @@ def update_me(
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+@app.put("/api/auth/me/fcm-token", status_code=204)
+def update_fcm_token(
+    payload: FcmTokenRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Overwrites any previous token — one device per user for now (see
+    # User.fcm_token's docstring in models.py).
+    current_user.fcm_token = payload.fcm_token
+    db.commit()
 
 
 @app.delete("/api/auth/me", status_code=204)
