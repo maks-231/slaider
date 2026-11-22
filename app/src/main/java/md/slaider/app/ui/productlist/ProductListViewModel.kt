@@ -144,26 +144,31 @@ class ProductListViewModel @Inject constructor(
         if (value in this) this - value else this + value
 
     private companion object {
-        private val CAPACITY_REGEX = Regex("""(\d+)\s*(TB|GB|ТБ|ГБ)""", RegexOption.IGNORE_CASE)
+        private val CAPACITY_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*(TB|GB|ТБ|ГБ)""", RegexOption.IGNORE_CASE)
         private val MEMORY_TYPE_REGEX = Regex("""\bDDR[2-5]\b""", RegexOption.IGNORE_CASE)
         private val DISK_TYPE_REGEX = Regex("""\b(SSD|HDD)\b""", RegexOption.IGNORE_CASE)
         private val INTERFACE_TYPE_REGEX = Regex("""\b(NVMe|SATA)\b""", RegexOption.IGNORE_CASE)
 
         fun extractCapacity(title: String): String? {
             val match = CAPACITY_REGEX.find(title) ?: return null
-            val number = match.groupValues[1]
+            val number = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+            val formattedNumber = if (number == number.toLong().toDouble()) {
+                number.toLong().toString()
+            } else {
+                number.toString()
+            }
             val unit = when (match.groupValues[2].uppercase()) {
                 "ТБ" -> "TB"
                 "ГБ" -> "GB"
                 else -> match.groupValues[2].uppercase()
             }
-            return "$number $unit"
+            return "$formattedNumber $unit"
         }
 
-        fun capacitySortKey(label: String): Long {
+        fun capacitySortKey(label: String): Double {
             val (number, unit) = label.split(" ")
-            val multiplier = if (unit == "TB") 1024L else 1L
-            return (number.toLongOrNull() ?: 0L) * multiplier
+            val multiplier = if (unit == "TB") 1024.0 else 1.0
+            return (number.toDoubleOrNull() ?: 0.0) * multiplier
         }
 
         // Priority: memory type (DDR*) > disk type (SSD/HDD) > interface as a fallback
