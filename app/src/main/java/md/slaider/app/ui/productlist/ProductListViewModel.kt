@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import md.slaider.app.data.catalog.CatalogRepository
 import md.slaider.app.data.model.Category
 import md.slaider.app.data.model.Product
@@ -61,14 +62,33 @@ class ProductListViewModel @Inject constructor(
         .map { products -> products.mapNotNull { extractType(it.title) }.distinct().sorted() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    // Min/max of this category's real priceLei values (null prices, "Цена по запросу",
+    // are excluded from the bounds themselves — same as they're excluded once the price
+    // slider is actually touched, see matchesPriceRange below).
+    val priceBounds: StateFlow<IntRange> = allProducts
+        .map { products ->
+            val prices = products.mapNotNull { it.priceLei }
+            if (prices.isEmpty()) 0..0 else prices.min()..prices.max()
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0..0)
+
     private val _selectedBrands = MutableStateFlow<Set<String>>(emptySet())
     val selectedBrands: StateFlow<Set<String>> = _selectedBrands
 
     private val _selectedSubcategories = MutableStateFlow<Set<String>>(emptySet())
     val selectedSubcategories: StateFlow<Set<String>> = _selectedSubcategories
 
-    private val _selectedCapacities = MutableStateFlow<Set<String>>(emptySet())
-    val selectedCapacities: StateFlow<Set<String>> = _selectedCapacities
+    // null = untouched / full range (no filtering). Indices into `capacities`, not raw
+    // GB values — the list is sorted but not evenly spaced (32GB, 64GB, ..., 1TB), so a
+    // slider over indices snaps to real values instead of landing on meaningless numbers.
+    private val _capacityRange = MutableStateFlow<ClosedFloatingPointRange<Float>?>(null)
+    val capacityRange: StateFlow<ClosedFloatingPointRange<Float>?> = _capacityRange
+
+    // null = untouched / full range — same convention as _capacityRange, but values here
+    // are real Lei amounts directly (price is a plain continuous number, unlike capacity's
+    // unevenly-spaced "32GB, 64GB, ..., 1TB" list), so no index indirection is needed.
+    private val _priceRange = MutableStateFlow<ClosedFloatingPointRange<Float>?>(null)
+    val priceRange: StateFlow<ClosedFloatingPointRange<Float>?> = _priceRange
 
     private val _selectedTypes = MutableStateFlow<Set<String>>(emptySet())
     val selectedTypes: StateFlow<Set<String>> = _selectedTypes
@@ -76,35 +96,59 @@ class ProductListViewModel @Inject constructor(
     private val _sortOption = MutableStateFlow(SortOption.PRICE_ASC)
     val sortOption: StateFlow<SortOption> = _sortOption
 
+    private data class RangeFilters(
+        val brands: Set<String>,
+        val subcategories: Set<String>,
+        val capacityRange: ClosedFloatingPointRange<Float>?,
+        val priceRange: ClosedFloatingPointRange<Float>?,
+    )
+
     private data class Filters(
         val brands: Set<String>,
         val subcategories: Set<String>,
-        val capacities: Set<String>,
+        val capacityRange: ClosedFloatingPointRange<Float>?,
+        val priceRange: ClosedFloatingPointRange<Float>?,
         val types: Set<String>,
         val sort: SortOption,
     )
 
     private val filters: StateFlow<Filters> = combine(
-        combine(_selectedBrands, _selectedSubcategories, _selectedCapacities) { brands, subcategories, capacities ->
-            Triple(brands, subcategories, capacities)
+        combine(
+            _selectedBrands,
+            _selectedSubcategories,
+            _capacityRange,
+            _priceRange,
+        ) { brands, subcategories, capacityRange, priceRange ->
+            RangeFilters(brands, subcategories, capacityRange, priceRange)
         },
         _selectedTypes,
         _sortOption,
-    ) { (brands, subcategories, capacities), types, sort -> Filters(brands, subcategories, capacities, types, sort) }
+    ) { rangeFilters, types, sort ->
+        Filters(
+            rangeFilters.brands,
+            rangeFilters.subcategories,
+            rangeFilters.capacityRange,
+            rangeFilters.priceRange,
+            types,
+            sort,
+        )
+    }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            Filters(emptySet(), emptySet(), emptySet(), emptySet(), SortOption.PRICE_ASC),
+            Filters(emptySet(), emptySet(), null, null, emptySet(), SortOption.PRICE_ASC),
         )
 
     val displayedProducts: StateFlow<List<Product>> = combine(
         allProducts,
+        capacities,
         filters,
-    ) { products, filter ->
+    ) { products, capacitiesList, filter ->
         products
             .filter { filter.brands.isEmpty() || it.brand in filter.brands }
             .filter { filter.subcategories.isEmpty() || it.subcategory in filter.subcategories }
-            .filter { filter.capacities.isEmpty() || extractCapacity(it.title) in filter.capacities }
+            .filter { matchesCapacityRange(it.title, capacitiesList, filter.capacityRange) }
+            .filter { matchesPriceRange(it.priceLei, filter.priceRange) }
             .filter { filter.types.isEmpty() || extractType(it.title) in filter.types }
             .let { list ->
                 when (filter.sort) {
@@ -128,8 +172,12 @@ class ProductListViewModel @Inject constructor(
         _selectedSubcategories.value = _selectedSubcategories.value.toggled(subcategory)
     }
 
-    fun onCapacityToggled(capacity: String) {
-        _selectedCapacities.value = _selectedCapacities.value.toggled(capacity)
+    fun onCapacityRangeChanged(range: ClosedFloatingPointRange<Float>) {
+        _capacityRange.value = range
+    }
+
+    fun onPriceRangeChanged(range: ClosedFloatingPointRange<Float>) {
+        _priceRange.value = range
     }
 
     fun onTypeToggled(type: String) {
@@ -169,6 +217,29 @@ class ProductListViewModel @Inject constructor(
             val (number, unit) = label.split(" ")
             val multiplier = if (unit == "TB") 1024.0 else 1.0
             return (number.toDoubleOrNull() ?: 0.0) * multiplier
+        }
+
+        // range == null means untouched/full — every product passes, including ones with
+        // no extractable capacity at all. Once the user drags the slider, only products
+        // whose capacity falls within the selected index span survive.
+        fun matchesCapacityRange(
+            title: String,
+            capacitiesList: List<String>,
+            range: ClosedFloatingPointRange<Float>?,
+        ): Boolean {
+            if (range == null) return true
+            val capacity = extractCapacity(title) ?: return false
+            val index = capacitiesList.indexOf(capacity)
+            if (index < 0) return false
+            return index >= range.start.roundToInt() && index <= range.endInclusive.roundToInt()
+        }
+
+        // Same untouched/full convention as matchesCapacityRange — a product with no
+        // price ("Цена по запросу") only drops out once the user actually narrows the range.
+        fun matchesPriceRange(priceLei: Int?, range: ClosedFloatingPointRange<Float>?): Boolean {
+            if (range == null) return true
+            if (priceLei == null) return false
+            return priceLei >= range.start.roundToInt() && priceLei <= range.endInclusive.roundToInt()
         }
 
         // Priority: memory type (DDR*) > disk type (SSD/HDD) > interface as a fallback

@@ -1,7 +1,15 @@
 package md.slaider.app.ui.productlist
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,11 +17,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -26,6 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -36,9 +48,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlin.math.roundToInt
 import md.slaider.app.ui.common.ProductGridCard
 import md.slaider.app.ui.common.toIllustrationRes
 import md.slaider.app.ui.theme.SlaiderBackground
@@ -54,7 +70,8 @@ fun ProductListScreen(
 ) {
     val selectedBrands by viewModel.selectedBrands.collectAsState()
     val selectedSubcategories by viewModel.selectedSubcategories.collectAsState()
-    val selectedCapacities by viewModel.selectedCapacities.collectAsState()
+    val capacityRange by viewModel.capacityRange.collectAsState()
+    val priceRange by viewModel.priceRange.collectAsState()
     val selectedTypes by viewModel.selectedTypes.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
     val products by viewModel.displayedProducts.collectAsState()
@@ -62,8 +79,10 @@ fun ProductListScreen(
     val brands by viewModel.brands.collectAsState()
     val subcategories by viewModel.subcategories.collectAsState()
     val capacities by viewModel.capacities.collectAsState()
+    val priceBounds by viewModel.priceBounds.collectAsState()
     val types by viewModel.types.collectAsState()
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var filtersExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(
@@ -95,54 +114,100 @@ fun ProductListScreen(
             modifier = Modifier.padding(top = 8.dp),
         )
 
-        if (subcategories.size > 1 || brands.size > 1) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+        val hasPriceRange = priceBounds.first < priceBounds.last
+        val hasFilters = subcategories.size > 1 || brands.size > 1 || types.size > 1 ||
+            capacities.size > 1 || hasPriceRange
+        if (hasFilters) {
+            val activeFilterCount = selectedSubcategories.size + selectedBrands.size +
+                selectedTypes.size + (if (capacityRange != null) 1 else 0) +
+                (if (priceRange != null) 1 else 0)
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (filtersExpanded) 180f else 0f,
+                label = "filtersChevron",
+            )
+            OutlinedButton(
+                onClick = { filtersExpanded = !filtersExpanded },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = SlaiderTextPrimary),
+                border = BorderStroke(1.dp, SlaiderBorder),
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             ) {
-                if (subcategories.size > 1) {
-                    MultiSelectDropdown(
-                        label = "Категория",
-                        options = subcategories,
-                        selected = selectedSubcategories,
-                        onToggle = viewModel::onSubcategoryToggled,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (brands.size > 1) {
-                    MultiSelectDropdown(
-                        label = "Бренд",
-                        options = brands,
-                        selected = selectedBrands,
-                        onToggle = viewModel::onBrandToggled,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                Text(
+                    text = if (activeFilterCount > 0) "Фильтры ($activeFilterCount)" else "Фильтры",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = Icons.Filled.ArrowDropDown,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp).rotate(chevronRotation),
+                )
             }
-        }
-
-        if (capacities.size > 1 || types.size > 1) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            AnimatedVisibility(
+                visible = filtersExpanded,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
             ) {
-                if (types.size > 1) {
-                    MultiSelectDropdown(
-                        label = "Тип",
-                        options = types,
-                        selected = selectedTypes,
-                        onToggle = viewModel::onTypeToggled,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (capacities.size > 1) {
-                    MultiSelectDropdown(
-                        label = "Объём",
-                        options = capacities,
-                        selected = selectedCapacities,
-                        onToggle = viewModel::onCapacityToggled,
-                        modifier = Modifier.weight(1f),
-                    )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (subcategories.size > 1 || brands.size > 1) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        ) {
+                            if (subcategories.size > 1) {
+                                MultiSelectDropdown(
+                                    label = "Категория",
+                                    options = subcategories,
+                                    selected = selectedSubcategories,
+                                    onToggle = viewModel::onSubcategoryToggled,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (brands.size > 1) {
+                                MultiSelectDropdown(
+                                    label = "Бренд",
+                                    options = brands,
+                                    selected = selectedBrands,
+                                    onToggle = viewModel::onBrandToggled,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+
+                    if (types.size > 1) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        ) {
+                            MultiSelectDropdown(
+                                label = "Тип",
+                                options = types,
+                                selected = selectedTypes,
+                                onToggle = viewModel::onTypeToggled,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    if (capacities.size > 1) {
+                        CapacityRangeSlider(
+                            capacities = capacities,
+                            selectedRange = capacityRange,
+                            onRangeChange = viewModel::onCapacityRangeChanged,
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        )
+                    }
+
+                    if (hasPriceRange) {
+                        PriceRangeSlider(
+                            bounds = priceBounds,
+                            selectedRange = priceRange,
+                            onRangeChange = viewModel::onPriceRangeChanged,
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        )
+                    }
                 }
             }
         }
@@ -271,6 +336,107 @@ private fun MultiSelectDropdown(
                 )
             }
         }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun CapacityRangeSlider(
+    capacities: List<String>,
+    selectedRange: ClosedFloatingPointRange<Float>?,
+    onRangeChange: (ClosedFloatingPointRange<Float>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val maxIndex = (capacities.size - 1).toFloat()
+    val range = selectedRange ?: 0f..maxIndex
+    val startLabel = capacities.getOrNull(range.start.roundToInt()) ?: capacities.first()
+    val endLabel = capacities.getOrNull(range.endInclusive.roundToInt()) ?: capacities.last()
+    Column(modifier = modifier) {
+        Text(
+            text = if (startLabel == endLabel) "Объём: $startLabel" else "Объём: $startLabel – $endLabel",
+            style = MaterialTheme.typography.bodySmall,
+            color = SlaiderTextSecondary,
+        )
+        RangeSlider(
+            value = range,
+            onValueChange = onRangeChange,
+            valueRange = 0f..maxIndex,
+            steps = (capacities.size - 2).coerceAtLeast(0),
+            track = { sliderState -> CapacitySliderTrack(sliderState) },
+            startThumb = { CapacitySliderThumb() },
+            endThumb = { CapacitySliderThumb() },
+        )
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PriceRangeSlider(
+    bounds: IntRange,
+    selectedRange: ClosedFloatingPointRange<Float>?,
+    onRangeChange: (ClosedFloatingPointRange<Float>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val minPrice = bounds.first.toFloat()
+    val maxPrice = bounds.last.toFloat()
+    val range = selectedRange ?: minPrice..maxPrice
+    Column(modifier = modifier) {
+        Text(
+            text = "Цена: ${range.start.roundToInt()} – ${range.endInclusive.roundToInt()} Lei",
+            style = MaterialTheme.typography.bodySmall,
+            color = SlaiderTextSecondary,
+        )
+        RangeSlider(
+            value = range,
+            onValueChange = onRangeChange,
+            valueRange = minPrice..maxPrice,
+            track = { sliderState -> CapacitySliderTrack(sliderState) },
+            startThumb = { CapacitySliderThumb() },
+            endThumb = { CapacitySliderThumb() },
+        )
+    }
+}
+
+// Small filled circle instead of Material3's default tall capsule handle.
+@Composable
+private fun CapacitySliderThumb() {
+    Box(
+        modifier = Modifier
+            .size(14.dp)
+            .background(MaterialTheme.colorScheme.primary, CircleShape),
+    )
+}
+
+// Material3's default RangeSlider track draws a tick dot per step — with 40+ distinct
+// capacity values that reads as visual noise, not a scale. A plain two-tone pill (same
+// look regardless of how many steps exist) reads cleaner while snapping still works via
+// the `steps` passed to RangeSlider itself.
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun CapacitySliderTrack(sliderState: RangeSliderState) {
+    val activeColor = MaterialTheme.colorScheme.primary
+    val inactiveColor = SlaiderBorder
+    Canvas(modifier = Modifier.fillMaxWidth().height(4.dp)) {
+        val y = size.height / 2f
+        val strokeWidth = size.height
+        drawLine(
+            color = inactiveColor,
+            start = Offset(0f, y),
+            end = Offset(size.width, y),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        val valueRange = sliderState.valueRange
+        val span = (valueRange.endInclusive - valueRange.start).takeIf { it != 0f } ?: 1f
+        val startFraction = (sliderState.activeRangeStart - valueRange.start) / span
+        val endFraction = (sliderState.activeRangeEnd - valueRange.start) / span
+        drawLine(
+            color = activeColor,
+            start = Offset(size.width * startFraction, y),
+            end = Offset(size.width * endFraction, y),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
     }
 }
 
