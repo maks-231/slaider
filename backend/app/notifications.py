@@ -47,7 +47,7 @@ def _fetch_image_bytes(url: str) -> tuple[bytes, str] | None:
     image just means that row falls back to the placeholder box, not a failed
     email send."""
     try:
-        response = httpx.get(url, timeout=5.0)
+        response = httpx.get(url, timeout=1.5)
         response.raise_for_status()
         content_type = response.headers.get("content-type", "image/jpeg")
         subtype = content_type.split("/", 1)[-1].split(";")[0] or "jpeg"
