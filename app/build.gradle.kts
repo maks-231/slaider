@@ -9,15 +9,19 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-// Backend base URL is machine-specific during Phase 2 (local-only backend, no
-// deployment yet) — read from local.properties (gitignored) so it's never
-// committed, falling back to a reasonable LAN default for this dev setup.
+// Both flavors' backend URLs are read from local.properties (gitignored), so
+// neither is committed and either can be changed without touching code. dev's
+// is genuinely machine-specific (local LAN backend); prod's isn't, but is kept
+// here too for the same no-commit-needed convenience, falling back to the
+// real public deployment if the key is missing.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val apiBaseUrl: String = (localProperties.getProperty("SLAIDER_API_BASE_URL")
+val devApiBaseUrl: String = (localProperties.getProperty("SLAIDER_API_BASE_URL_DEV")
     ?: "http://192.168.100.8:8000/").let { if (it.endsWith("/")) it else "$it/" }
+val prodApiBaseUrl: String = (localProperties.getProperty("SLAIDER_API_BASE_URL_PROD")
+    ?: "https://slaider.md/app/api/").let { if (it.endsWith("/")) it else "$it/" }
 
 android {
     namespace = "md.slaider.app"
@@ -29,8 +33,22 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.2.0-phase2"
+    }
 
-        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+    flavorDimensions += "environment"
+    productFlavors {
+        create("dev") {
+            dimension = "environment"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            buildConfigField("String", "API_BASE_URL", "\"$devApiBaseUrl\"")
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+        }
+        create("prod") {
+            dimension = "environment"
+            buildConfigField("String", "API_BASE_URL", "\"$prodApiBaseUrl\"")
+            manifestPlaceholders["usesCleartextTraffic"] = "false"
+        }
     }
 
     buildTypes {
