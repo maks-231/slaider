@@ -20,6 +20,24 @@ Phase 2 is implemented and verified end-to-end on a physical device: the backend
 
 Phase 3 is being delivered in sub-steps rather than all at once (user-confirmed, same approach as Phases 1→2). **Step 3a — accounts and profile — is implemented and verified end-to-end**: the backend has its own JWT-based auth (not CS-Cart accounts) with register/login/profile endpoints, and the Android app has login/register screens plus a real Account screen (replacing the old static stub) with inline profile editing and logout. **Step 3b — wishlist — is also implemented and verified**: a heart toggle on the product detail screen, a real server-backed "Отложенные товары" list reachable from the Account screen, properly scoped per account (not a device-wide local cache). **Step 3c — real checkout and order history — is also implemented and verified**: checkout now creates a real `Order` on the backend (server computes/snapshots prices, never trusts the client), requires login (same gate pattern as the wishlist heart), and a real "История заказов" + order-detail screen replace the old in-memory mock. **Store notification (email) and an admin surface to change order status — the two gaps flagged repeatedly across 3a/3b/3c as the most load-bearing ones — were closed 2026-11-18**: see **Order admin panel and notification email implementation notes** below. The two remaining Phase 3c deferrals — **delivery address as a structured field and cart sync to the account — were both reversed and implemented 2026-11-18/19**, see **Delivery address and clarify-with-operator checkbox** (Phase 3c notes below) and **Cart sync with account implementation notes** below. Also added since: **user soft-delete + self-service account deactivation + admin user monitoring** (2026-11-18/19), **unique phone enforcement + welcome email + checkout contact prefill + register-conflict field highlighting** (2026-11-19), and a **Terms & Privacy screen** (2026-11-19, draft copy — see its own implementation notes). See **Phase 3a**, **3b**, **3c**, and the implementation-notes sections below for all of the above. **The backend also got its first real public deployment (2026-11-28/29)**, to the client's existing VestaCP server (`138.201.191.254`) rather than staying LAN-only — reachable at `https://slaider.md/app/api/` (a path prefix on the existing domain, not a separate subdomain — see **Production deployment on 138.201.191.254 implementation notes** below for why). The Android app now has **`dev`/`prod` build flavors** (`app/build.gradle.kts`) to switch between the LAN dev backend and this real deployment — see **Dev/prod environment flavors** below.
 
+### Open backlog (quick reference, as of 2026-11-29)
+
+Everything through Phase 3c plus the production deployment is implemented and verified end-to-end on a physical device. What's left is Phase 4 (not started) and non-technical questions for the client — nothing here blocks current work:
+
+| Item | Status | Note |
+|---|---|---|
+| Push notifications | Not started | Only scaffolding (`User.fcm_token` + endpoint), no actual send wired up |
+| Installment calculator | Not started | Phase 4, never discussed with client |
+| Romanian language | Not started | Phase 4 |
+| Product comparison | Not started | Phase 4 |
+| Photo reviews | Not started | Phase 4 |
+| Online card payment | Declined | 2026-11-19 decision — don't raise with client or propose unprompted |
+| Play Store publication | Not planned, permanently | 2026-11-29 decision — not "not yet" |
+| `api.slaider.md` subdomain DNS | Won't be fixed, permanently | 2026-11-29 decision — `/app/` path-prefix workaround stays |
+| Hosting/budget, priorities, catalog coverage, language, branding | Client questions | Non-technical, independent of code, from `plans/CLIENT-MEETING-QUESTIONS.md` |
+| `TermsScreen` legal review | Draft only | Not a blocker now that Play Store publication isn't happening |
+| Automated tests | None yet | Business logic still thin enough that manual testing covers it |
+
 ### CS-Cart API strategy (decided against, 2026-11-18 — see below)
 
 **User decision, 2026-11-18: do not integrate with the CS-Cart REST/GraphQL API. The app stays fully self-contained** — its own catalog sync (`backend/app/sync/`), its own accounts/wishlist/orders, its own admin panel (`/admin/orders`) and email notification. Rationale given: direct DB access already covers everything the API would give for *reading* catalog data (and more — full SQL vs. whatever the API exposes), and the gap that used to make API access attractive — the store not finding out about app orders, no way to set order status — was independently closed 2026-11-18 (see **Order admin panel and notification email implementation notes** below). This reverses the "open question, pending client meeting" framing that stood through most of the project; **don't restart CS-Cart API migration work from this history without the user explicitly reopening it.**
