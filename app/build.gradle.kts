@@ -21,7 +21,7 @@ val localProperties = Properties().apply {
 val devApiBaseUrl: String = (localProperties.getProperty("SLAIDER_API_BASE_URL_DEV")
     ?: "http://192.168.100.8:8000/").let { if (it.endsWith("/")) it else "$it/" }
 val prodApiBaseUrl: String = (localProperties.getProperty("SLAIDER_API_BASE_URL_PROD")
-    ?: "https://slaider.md/app/api/").let { if (it.endsWith("/")) it else "$it/" }
+    ?: "https://slaider.md/app/").let { if (it.endsWith("/")) it else "$it/" }
 
 android {
     namespace = "md.slaider.app"
