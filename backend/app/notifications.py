@@ -6,13 +6,15 @@ phone), while losing the order itself over an SMTP hiccup is not.
 """
 
 import logging
+import mimetypes
 import smtplib
 from email.message import EmailMessage
 from html import escape
-
-import httpx
+from pathlib import Path
+from urllib.parse import urlparse
 
 from app.config import (
+    CSCART_IMAGES_DIR,
     SMTP_FROM,
     SMTP_HOST,
     SMTP_PASSWORD,
@@ -34,26 +36,26 @@ InlineImage = tuple[str, bytes, str]
 
 
 def _fetch_image_bytes(url: str) -> tuple[bytes, str] | None:
-    """Fetches an image to embed inline (as a cid: attachment) rather than
-    link to directly. Linking directly doesn't work here: CSCART_PUBLIC_BASE_URL
-    is a LAN-only address (the local docker test copy, see CLAUDE.md), and
-    Gmail/Outlook etc. load <img> sources through their own server-side image
-    proxy — which has no route to a private IP — not from the recipient's own
-    network, so a plain <img src="http://192.168...)"> silently never renders
-    regardless of whether the viewer happens to be on the same LAN. Fetching
-    the bytes ourselves and embedding them works regardless of that, since
-    nothing needs to fetch the URL except this backend itself (which *is* on
-    the same LAN as the image host). Never raises — a slow/404/unreachable
-    image just means that row falls back to the placeholder box, not a failed
-    email send."""
+    """Reads an image to embed inline (as a cid: attachment) rather than
+    link to directly. Linking directly doesn't work here: Gmail/Outlook etc.
+    load <img> sources through their own server-side image proxy, which can't
+    reach a LAN-only address — not from the recipient's own network, so a
+    plain <img src="http://192.168...)"> would silently never render.
+    Reads the file straight off disk (CSCART_IMAGES_DIR) instead of over HTTP
+    — this backend and the CS-Cart image store are on the same machine, so
+    there's no need to round-trip through CSCART_PUBLIC_BASE_URL (or the
+    docker container behind it) just to read bytes it already has local
+    access to. Never raises — a missing/unreadable image just means that row
+    falls back to the placeholder box, not a failed email send."""
     try:
-        response = httpx.get(url, timeout=1.5)
-        response.raise_for_status()
-        content_type = response.headers.get("content-type", "image/jpeg")
-        subtype = content_type.split("/", 1)[-1].split(";")[0] or "jpeg"
-        return response.content, subtype
+        filename = Path(urlparse(url).path).name
+        path = Path(CSCART_IMAGES_DIR) / "0" / filename
+        content = path.read_bytes()
+        content_type = mimetypes.guess_type(filename)[0] or "image/jpeg"
+        subtype = content_type.split("/", 1)[-1]
+        return content, subtype
     except Exception:
-        logger.warning("Failed to fetch product image for email (%s)", url, exc_info=True)
+        logger.warning("Failed to read product image for email (%s)", url, exc_info=True)
         return None
 
 

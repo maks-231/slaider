@@ -1,11 +1,13 @@
 import uuid
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.admin import router as admin_router
+from app.config import CSCART_IMAGES_DIR
 from app.db import SessionLocal, engine, get_db
 from app.models import (
     Base,
@@ -37,6 +39,14 @@ from app.security import create_access_token, get_current_user, hash_password, v
 
 app = FastAPI(title="Slaider catalog proxy", version="0.1.0")
 app.include_router(admin_router)
+
+# Serves product images straight off disk (CSCART_IMAGES_DIR, the CS-Cart
+# "detailed" folder on this same machine) instead of relying on the separate
+# docker test copy's web server — removes that dependency for both the
+# Android app (image_url) and order emails. Path shape ("/images/detailed/0/
+# <file>") matches what sync/queries.py already builds against
+# CSCART_PUBLIC_BASE_URL, so no URL-building code needed changing.
+app.mount("/images/detailed", StaticFiles(directory=CSCART_IMAGES_DIR), name="product_images")
 
 # Users table doesn't depend on the scraper having run — make sure it exists
 # on startup regardless (catalog tables are still created by scraper/run.py).

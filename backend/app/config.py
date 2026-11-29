@@ -48,9 +48,20 @@ CSCART_DB_NAME = os.getenv("CSCART_DB_NAME")
 
 # Base URL used to build product image links from the image_path stored in
 # cscart_images (e.g. "0000017847.jpeg" -> "{base}/images/detailed/0/0000017847.jpeg").
-# No default — must be set in .env (the local test copy's web server address,
-# or the real domain once pointed at production).
+# No default — must be set in .env. As of 2026-11-28 points at the real live
+# site (slaider.md serves these same /images/detailed/0/<file> paths publicly
+# over HTTPS) — works from any network, not just LAN, and doesn't depend on
+# this backend or the local docker test copy being up. main.py's own
+# /images/detailed static mount (reading CSCART_IMAGES_DIR off disk) is kept
+# as a fallback in case the real site's images ever become unreachable.
 CSCART_PUBLIC_BASE_URL = os.getenv("CSCART_PUBLIC_BASE_URL")
+
+# Local filesystem path to the CS-Cart "detailed" images directory (the same
+# machine as this backend — no network hop needed). Backing store for both the
+# /images/detailed static mount (main.py) and the order-email inline image
+# embedding (notifications.py), which reads bytes straight off disk instead of
+# over HTTP. No default — must be set in .env.
+CSCART_IMAGES_DIR = os.getenv("CSCART_IMAGES_DIR")
 
 # Order notification email (Phase 3c gap, closed 2026-11-18): sent to the
 # store's inbox whenever a new Order is created. SMTP_USERNAME/PASSWORD are
