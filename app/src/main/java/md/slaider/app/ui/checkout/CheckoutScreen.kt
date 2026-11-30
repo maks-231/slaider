@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import md.slaider.app.ui.strings.loc
+import md.slaider.app.ui.strings.text
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
@@ -63,25 +65,25 @@ fun CheckoutScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 24.dp)) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = loc(ru = "Назад", ro = "Înapoi"))
                 }
-                Text("Оформление заказа", style = MaterialTheme.typography.titleLarge)
+                Text(loc(ru = "Оформление заказа", ro = "Finalizarea comenzii"), style = MaterialTheme.typography.titleLarge)
             }
 
-            SectionTitle("Способ получения")
+            SectionTitle(loc(ru = "Способ получения", ro = "Mod de primire"))
             DeliveryOption.entries.forEach { option ->
                 OptionRow(
-                    title = option.title,
-                    description = option.description,
+                    title = option.displayTitle(),
+                    description = option.displayDescription(),
                     selected = option == selectedDelivery,
                     onClick = { viewModel.onDeliverySelected(option) },
                 )
             }
 
-            SectionTitle("Способ оплаты")
+            SectionTitle(loc(ru = "Способ оплаты", ro = "Mod de plată"))
             PaymentOption.entries.forEach { option ->
                 OptionRow(
-                    title = option.title,
+                    title = option.displayTitle(),
                     description = option.description,
                     selected = option == selectedPayment,
                     onClick = { viewModel.onPaymentSelected(option) },
@@ -89,11 +91,11 @@ fun CheckoutScreen(
             }
 
             if (selectedDelivery != DeliveryOption.PICKUP) {
-                SectionTitle("Адрес доставки")
+                SectionTitle(loc(ru = "Адрес доставки", ro = "Adresa de livrare"))
                 OutlinedTextField(
                     value = deliveryAddress,
                     onValueChange = viewModel::onDeliveryAddressChange,
-                    label = { Text("Адрес (необязательно)") },
+                    label = { Text(loc(ru = "Адрес (необязательно)", ro = "Adresă (opțional)")) },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 )
                 Row(
@@ -105,32 +107,35 @@ fun CheckoutScreen(
                         onCheckedChange = viewModel::onClarifyAddressWithOperatorChange,
                     )
                     Text(
-                        "Уточню адрес у оператора по телефону",
+                        loc(
+                            ru = "Уточню адрес у оператора по телефону",
+                            ro = "Voi preciza adresa cu operatorul prin telefon",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = SlaiderTextSecondary,
                     )
                 }
             }
 
-            SectionTitle("Контактные данные")
+            SectionTitle(loc(ru = "Контактные данные", ro = "Date de contact"))
             OutlinedTextField(
                 value = contactName,
                 onValueChange = viewModel::onContactNameChange,
-                label = { Text("Имя") },
+                label = { Text(loc(ru = "Имя", ro = "Nume")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             )
             OutlinedTextField(
                 value = contactPhone,
                 onValueChange = viewModel::onContactPhoneChange,
-                label = { Text("Телефон") },
+                label = { Text(loc(ru = "Телефон", ro = "Telefon")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
             )
 
             if (errorMessage != null) {
                 Text(
-                    text = errorMessage ?: "",
+                    text = errorMessage?.text() ?: "",
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(bottom = 12.dp),
@@ -143,7 +148,7 @@ fun CheckoutScreen(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp).height(48.dp),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text(if (isSubmitting) "Отправка..." else "Подтвердить заказ")
+                Text(if (isSubmitting) loc(ru = "Отправка...", ro = "Se trimite...") else loc(ru = "Подтвердить заказ", ro = "Confirmă comanda"))
             }
         }
     }

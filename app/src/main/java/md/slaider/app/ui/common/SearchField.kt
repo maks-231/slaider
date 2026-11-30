@@ -13,13 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import md.slaider.app.ui.strings.loc
 import md.slaider.app.ui.theme.SlaiderSurfaceMuted
 
 @Composable
 fun SlaiderSearchField(
     value: String,
     onValueChange: (String) -> Unit,
-    placeholder: String = "Поиск товаров...",
+    placeholder: String = loc(ru = "Поиск товаров...", ro = "Căutare produse..."),
     modifier: Modifier = Modifier,
 ) {
     OutlinedTextField(

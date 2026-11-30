@@ -20,17 +20,19 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import md.slaider.app.R
+import md.slaider.app.ui.strings.loc
 
 private data class BottomNavTab(
     val route: String,
-    val label: String,
+    val labelRu: String,
+    val labelRo: String,
     @DrawableRes val icon: Int,
 )
 
 private val tabs = listOf(
-    BottomNavTab(Destinations.CATALOG, "Каталог", R.drawable.nav_catalog),
-    BottomNavTab(Destinations.CART, "Корзина", R.drawable.nav_cart),
-    BottomNavTab(Destinations.ACCOUNT, "Аккаунт", R.drawable.nav_account),
+    BottomNavTab(Destinations.CATALOG, "Каталог", "Catalog", R.drawable.nav_catalog),
+    BottomNavTab(Destinations.CART, "Корзина", "Coș", R.drawable.nav_cart),
+    BottomNavTab(Destinations.ACCOUNT, "Аккаунт", "Cont", R.drawable.nav_account),
 )
 
 @Composable
@@ -45,6 +47,7 @@ fun SlaiderBottomNavBar(
     NavigationBar {
         tabs.forEach { tab ->
             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+            val label = loc(ru = tab.labelRu, ro = tab.labelRo)
             NavigationBarItem(
                 selected = selected,
                 onClick = {
@@ -62,7 +65,7 @@ fun SlaiderBottomNavBar(
                     val icon = @Composable {
                         Image(
                             painter = painterResource(tab.icon),
-                            contentDescription = tab.label,
+                            contentDescription = label,
                             modifier = Modifier.size(40.dp),
                         )
                     }
@@ -72,7 +75,7 @@ fun SlaiderBottomNavBar(
                         icon()
                     }
                 },
-                label = { Text(tab.label) },
+                label = { Text(label) },
             )
         }
     }

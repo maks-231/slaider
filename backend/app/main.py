@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.admin import router as admin_router
 from app.config import CSCART_IMAGES_DIR
 from app.db import SessionLocal, engine, get_db
+from app.localization import get_lang, localize_categories, localize_products
 from app.models import (
     Base,
     CartItem,
@@ -17,6 +18,7 @@ from app.models import (
     OrderItem,
     OrderStatusLog,
     Product,
+    ProductTranslation,
     User,
     WishlistItem,
 )
@@ -433,8 +435,8 @@ def get_order(
 
 
 @app.get("/api/categories", response_model=list[CategoryOut])
-def list_categories(db: Session = Depends(get_db)):
-    return db.query(Category).all()
+def list_categories(lang: str = Depends(get_lang), db: Session = Depends(get_db)):
+    return localize_categories(db.query(Category).all(), lang, db)
 
 
 @app.get("/api/categories/{category_id}/products", response_model=list[ProductOut])
@@ -442,6 +444,7 @@ def list_category_products(
     category_id: str,
     brand: str | None = None,
     subcategory: str | None = None,
+    lang: str = Depends(get_lang),
     db: Session = Depends(get_db),
 ):
     if db.get(Category, category_id) is None:
@@ -453,25 +456,37 @@ def list_category_products(
     if brand:
         query = query.filter(Product.brand == brand)
     if subcategory:
-        query = query.filter(Product.subcategory == subcategory)
-    return query.all()
+        # The chip label the client sends back is whatever language it was
+        # shown in — a "ro" subcategory value only exists in the translation
+        # table, not on Product.subcategory (which always stays RU).
+        if lang == "ro":
+            matching_ids = db.query(ProductTranslation.product_id).filter(
+                ProductTranslation.lang_code == "ro",
+                ProductTranslation.subcategory == subcategory,
+            )
+            query = query.filter(Product.id.in_(matching_ids))
+        else:
+            query = query.filter(Product.subcategory == subcategory)
+    return localize_products(query.all(), lang, db)
 
 
 @app.get("/api/products/{product_id}", response_model=ProductOut)
-def get_product(product_id: str, db: Session = Depends(get_db)):
+def get_product(product_id: str, lang: str = Depends(get_lang), db: Session = Depends(get_db)):
     product = db.get(Product, product_id)
     if product is None:
         raise HTTPException(status_code=404, detail="Product not found")
-    return product
+    return localize_products([product], lang, db)[0]
 
 
 @app.get("/api/products/{product_id}/related", response_model=list[ProductOut])
-def get_related_products(product_id: str, db: Session = Depends(get_db)):
+def get_related_products(
+    product_id: str, lang: str = Depends(get_lang), db: Session = Depends(get_db)
+):
     product = db.get(Product, product_id)
     if product is None:
         raise HTTPException(status_code=404, detail="Product not found")
 
-    return (
+    related = (
         db.query(Product)
         .filter(
             Product.category_id == product.category_id,
@@ -481,14 +496,24 @@ def get_related_products(product_id: str, db: Session = Depends(get_db)):
         .limit(6)
         .all()
     )
+    return localize_products(related, lang, db)
 
 
 @app.get("/api/search", response_model=list[ProductOut])
-def search_products(q: str, db: Session = Depends(get_db)):
+def search_products(q: str, lang: str = Depends(get_lang), db: Session = Depends(get_db)):
     needle = f"%{q.strip()}%"
-    return (
-        db.query(Product)
-        .filter(Product.title.ilike(needle), Product.is_active == True)  # noqa: E712
-        .limit(50)
-        .all()
-    )
+    query = db.query(Product).filter(Product.is_active == True)  # noqa: E712
+    if lang == "ro":
+        # Also match products whose RO translation title contains the query
+        # — a Romanian-typed search term often won't appear in the RU title.
+        ro_matches = db.query(ProductTranslation.product_id).filter(
+            ProductTranslation.lang_code == "ro",
+            ProductTranslation.title.ilike(needle),
+        )
+        query = query.filter(
+            (Product.title.ilike(needle)) | (Product.id.in_(ro_matches))
+        )
+    else:
+        query = query.filter(Product.title.ilike(needle))
+    products = query.limit(50).all()
+    return localize_products(products, lang, db)

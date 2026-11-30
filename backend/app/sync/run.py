@@ -10,12 +10,13 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from app.db import SessionLocal, engine
-from app.models import Base, Category, Product
+from app.models import Base, Category, CategoryTranslation, Product, ProductTranslation
 from app.sync.category_map import CATEGORY_ROOTS
 from app.sync.cscart_db import CscartSessionLocal
 from app.sync.queries import (
     build_subcategory_titles,
     expand_category_roots,
+    fetch_product_translations,
     fetch_products_for_categories,
 )
 
@@ -67,6 +68,16 @@ def run() -> None:
                     icon=category_info["icon"],
                 )
             )
+            # Romanian catalog support (2026-11-30) — app category titles are
+            # hand-curated, not from CS-Cart, so there's no "ru" row to query
+            # back out; title_ro just lives in config.py next to title.
+            db.merge(
+                CategoryTranslation(
+                    category_id=category_id,
+                    lang_code="ro",
+                    title=category_info["title_ro"],
+                )
+            )
         db.commit()
 
         for category_id, roots in CATEGORY_ROOTS.items():
@@ -74,12 +85,15 @@ def run() -> None:
             print(f"\n== {title} ({category_id}) ==")
 
             real_category_ids = expand_category_roots(cscart_db, roots)
-            subcategory_titles = build_subcategory_titles(cscart_db, roots)
+            subcategory_titles = build_subcategory_titles(cscart_db, roots, lang_code="ru")
+            subcategory_titles_ro = build_subcategory_titles(cscart_db, roots, lang_code="ro")
             products = fetch_products_for_categories(cscart_db, real_category_ids, subcategory_titles)
+            translations_ro = fetch_product_translations(cscart_db, real_category_ids, lang_code="ro")
             print(f"  found {len(products)} products in {len(real_category_ids)} real categories")
 
             seen_ids: set[str] = set()
             for data in products:
+                matched_category_id = data.pop("_matched_category_id")
                 data["category_id"] = category_id
                 data["is_active"] = True
                 seen_ids.add(data["id"])
@@ -93,6 +107,21 @@ def run() -> None:
                     updated_count += 1
                 else:
                     unchanged_count += 1
+
+                # Romanian catalog support (2026-11-30): no diff-tracking here
+                # (unlike Product above) — same unconditional db.merge() every
+                # run as the Category loop just above, that's cheap enough at
+                # this scale and keeps this simple.
+                ro_text = translations_ro.get(data["id"])
+                db.merge(
+                    ProductTranslation(
+                        product_id=data["id"],
+                        lang_code="ro",
+                        title=ro_text["title"] if ro_text else data["title"],
+                        description=ro_text["description"] if ro_text else data["description"],
+                        subcategory=subcategory_titles_ro.get(matched_category_id),
+                    )
+                )
 
             db.commit()
 

@@ -3,8 +3,11 @@ package md.slaider.app.ui.nav
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +26,8 @@ import md.slaider.app.ui.orderhistory.OrderDetailScreen
 import md.slaider.app.ui.orderhistory.OrderHistoryScreen
 import md.slaider.app.ui.productdetail.ProductDetailScreen
 import md.slaider.app.ui.productlist.ProductListScreen
+import md.slaider.app.ui.strings.AppLanguageViewModel
+import md.slaider.app.ui.strings.LocalAppLanguage
 import md.slaider.app.ui.wishlist.WishlistScreen
 
 @Composable
@@ -32,6 +37,10 @@ fun SlaiderNavHost() {
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute in Destinations.bottomBarRoutes
 
+    val languageViewModel: AppLanguageViewModel = hiltViewModel()
+    val language by languageViewModel.language.collectAsState()
+
+    CompositionLocalProvider(LocalAppLanguage provides language) {
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
@@ -185,5 +194,6 @@ fun SlaiderNavHost() {
                 TermsScreen(onBack = { navController.popBackStack() })
             }
         }
+    }
     }
 }

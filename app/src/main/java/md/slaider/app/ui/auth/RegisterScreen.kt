@@ -28,6 +28,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import md.slaider.app.ui.strings.loc
+import md.slaider.app.ui.strings.text
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
 @Composable
@@ -56,12 +58,12 @@ fun RegisterScreen(
     LazyColumn(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         item {
             Text(
-                text = "Регистрация",
+                text = loc(ru = "Регистрация", ro = "Înregistrare"),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(top = 48.dp),
             )
             Text(
-                text = "Создайте аккаунт, чтобы оформлять заказы быстрее",
+                text = loc(ru = "Создайте аккаунт, чтобы оформлять заказы быстрее", ro = "Creați un cont pentru a plasa comenzi mai rapid"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = SlaiderTextSecondary,
                 modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
@@ -70,7 +72,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = viewModel::onNameChange,
-                label = { Text("Имя") },
+                label = { Text(loc(ru = "Имя", ro = "Nume")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
             )
@@ -86,7 +88,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = phone,
                 onValueChange = viewModel::onPhoneChange,
-                label = { Text("Телефон") },
+                label = { Text(loc(ru = "Телефон", ro = "Telefon")) },
                 singleLine = true,
                 isError = conflictField == RegisterConflictField.PHONE,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -95,7 +97,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = password,
                 onValueChange = viewModel::onPasswordChange,
-                label = { Text("Пароль") },
+                label = { Text(loc(ru = "Пароль", ro = "Parolă")) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -104,7 +106,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = viewModel::onConfirmPasswordChange,
-                label = { Text("Подтверждение пароля") },
+                label = { Text(loc(ru = "Подтверждение пароля", ro = "Confirmarea parolei")) },
                 singleLine = true,
                 isError = passwordMismatch,
                 visualTransformation = PasswordVisualTransformation(),
@@ -113,7 +115,7 @@ fun RegisterScreen(
             )
             if (passwordMismatch) {
                 Text(
-                    text = "Пароли не совпадают",
+                    text = loc(ru = "Пароли не совпадают", ro = "Parolele nu coincid"),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
@@ -126,7 +128,10 @@ fun RegisterScreen(
             ) {
                 Checkbox(checked = agreedToTerms, onCheckedChange = viewModel::onAgreedToTermsChange)
                 Text(
-                    "Я согласен с условиями использования и политикой конфиденциальности",
+                    loc(
+                        ru = "Я согласен с условиями использования и политикой конфиденциальности",
+                        ro = "Sunt de acord cu termenii de utilizare și politica de confidențialitate",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = SlaiderTextSecondary,
                     textDecoration = TextDecoration.Underline,
@@ -136,7 +141,7 @@ fun RegisterScreen(
 
             if (errorMessage != null) {
                 Text(
-                    text = errorMessage ?: "",
+                    text = errorMessage?.text() ?: "",
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -153,7 +158,7 @@ fun RegisterScreen(
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.height(20.dp), color = MaterialTheme.colorScheme.onPrimary)
                 } else {
-                    Text("Зарегистрироваться")
+                    Text(loc(ru = "Зарегистрироваться", ro = "Înregistrare"))
                 }
             }
 
@@ -162,9 +167,9 @@ fun RegisterScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Уже есть аккаунт? ", color = SlaiderTextSecondary, style = MaterialTheme.typography.bodyMedium)
+                Text("${loc(ru = "Уже есть аккаунт?", ro = "Aveți deja un cont?")} ", color = SlaiderTextSecondary, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = onNavigateToLogin) {
-                    Text("Войти")
+                    Text(loc(ru = "Войти", ro = "Autentificare"))
                 }
             }
         }

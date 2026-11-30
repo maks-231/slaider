@@ -59,6 +59,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import kotlin.math.roundToInt
 import md.slaider.app.ui.common.ProductGridCard
 import md.slaider.app.ui.common.toIllustrationRes
+import md.slaider.app.ui.strings.LocalAppLanguage
+import md.slaider.app.ui.strings.loc
+import md.slaider.app.data.settings.AppLanguage
 import md.slaider.app.ui.theme.SlaiderBackground
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextPrimary
@@ -104,7 +107,7 @@ fun ProductListScreen(
             modifier = Modifier.padding(top = 24.dp),
         ) {
             IconButton(onClick = onBack, modifier = Modifier.padding(end = 0.dp)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = loc(ru = "Назад", ro = "Înapoi"))
             }
             category?.icon?.let { icon ->
                 Image(
@@ -122,7 +125,7 @@ fun ProductListScreen(
             )
         }
         Text(
-            text = "Главная / ${category?.title ?: ""}",
+            text = "${loc(ru = "Главная", ro = "Acasă")} / ${category?.title ?: ""}",
             style = MaterialTheme.typography.bodySmall,
             color = SlaiderTextSecondary,
             modifier = Modifier.padding(top = 8.dp),
@@ -148,7 +151,11 @@ fun ProductListScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             ) {
                 Text(
-                    text = if (activeFilterCount > 0) "Фильтры ($activeFilterCount)" else "Фильтры",
+                    text = if (activeFilterCount > 0) {
+                        "${loc(ru = "Фильтры", ro = "Filtre")} ($activeFilterCount)"
+                    } else {
+                        loc(ru = "Фильтры", ro = "Filtre")
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )
@@ -171,7 +178,7 @@ fun ProductListScreen(
                         ) {
                             if (subcategories.size > 1) {
                                 MultiSelectDropdown(
-                                    label = "Категория",
+                                    label = loc(ru = "Категория", ro = "Categorie"),
                                     options = subcategories,
                                     selected = selectedSubcategories,
                                     onToggle = viewModel::onSubcategoryToggled,
@@ -180,7 +187,7 @@ fun ProductListScreen(
                             }
                             if (brands.size > 1) {
                                 MultiSelectDropdown(
-                                    label = "Бренд",
+                                    label = loc(ru = "Бренд", ro = "Brand"),
                                     options = brands,
                                     selected = selectedBrands,
                                     onToggle = viewModel::onBrandToggled,
@@ -196,7 +203,7 @@ fun ProductListScreen(
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                         ) {
                             MultiSelectDropdown(
-                                label = "Тип",
+                                label = loc(ru = "Тип", ro = "Tip"),
                                 options = types,
                                 selected = selectedTypes,
                                 onToggle = viewModel::onTypeToggled,
@@ -245,7 +252,7 @@ fun ProductListScreen(
                     border = BorderStroke(1.dp, SlaiderBorder),
                 ) {
                     Text(
-                        text = "Сортировка: ${sortOption.label}",
+                        text = "${loc(ru = "Сортировка", ro = "Sortare")}: ${sortOption.displayLabel()}",
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -264,7 +271,7 @@ fun ProductListScreen(
                 ) {
                     SortOption.entries.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(option.label) },
+                            text = { Text(option.displayLabel()) },
                             onClick = {
                                 viewModel.onSortSelected(option)
                                 sortMenuExpanded = false
@@ -277,7 +284,7 @@ fun ProductListScreen(
 
         if (products.isEmpty()) {
             Text(
-                text = "Пока нет товаров в этой категории",
+                text = loc(ru = "Пока нет товаров в этой категории", ro = "Momentan nu sunt produse în această categorie"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = SlaiderTextSecondary,
                 modifier = Modifier.padding(top = 24.dp),
@@ -307,7 +314,7 @@ private fun MultiSelectDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val summary = when {
-        selected.isEmpty() -> "Все"
+        selected.isEmpty() -> loc(ru = "Все", ro = "Toate")
         else -> selected.joinToString(", ")
     }
     Box(modifier = modifier) {
@@ -367,7 +374,8 @@ private fun CapacityRangeSlider(
     val endLabel = capacities.getOrNull(range.endInclusive.roundToInt()) ?: capacities.last()
     Column(modifier = modifier) {
         Text(
-            text = if (startLabel == endLabel) "Объём: $startLabel" else "Объём: $startLabel – $endLabel",
+            text = "${loc(ru = "Объём", ro = "Capacitate")}: " +
+                if (startLabel == endLabel) startLabel else "$startLabel – $endLabel",
             style = MaterialTheme.typography.bodySmall,
             color = SlaiderTextSecondary,
         )
@@ -396,7 +404,7 @@ private fun PriceRangeSlider(
     val range = selectedRange ?: minPrice..maxPrice
     Column(modifier = modifier) {
         Text(
-            text = "Цена: ${range.start.roundToInt()} – ${range.endInclusive.roundToInt()} Lei",
+            text = "${loc(ru = "Цена", ro = "Preț")}: ${range.start.roundToInt()} – ${range.endInclusive.roundToInt()} Lei",
             style = MaterialTheme.typography.bodySmall,
             color = SlaiderTextSecondary,
         )
@@ -454,7 +462,11 @@ private fun CapacitySliderTrack(sliderState: RangeSliderState) {
     }
 }
 
+@Composable
 private fun pluralProducts(count: Int): String {
+    if (LocalAppLanguage.current == AppLanguage.RO) {
+        return if (count == 1) "produs" else "produse"
+    }
     val mod10 = count % 10
     val mod100 = count % 100
     return when {

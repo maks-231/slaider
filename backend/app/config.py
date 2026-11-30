@@ -92,9 +92,16 @@ MAX_PRODUCTS_PER_SEED_PATH = 100
 
 # app category id -> (title, icon, [real site category paths to crawl])
 # icon values match md.slaider.app.data.model.CategoryIcon on the Android side.
+# "title_ro" (added 2026-11-30, Romanian catalog support) is a hand-translated
+# draft, same "not legal/professional review, flag as draft" caveat as
+# TermsScreen's copy — these are simple technical terms so the risk is low,
+# but worth a native-speaker pass before this is treated as final. Written
+# into CategoryTranslation(lang_code="ro") by app/sync/run.py; RU stays on
+# "title" above, used directly, no translation table needed for it.
 CATEGORY_MAP: dict[str, dict] = {
     "laptops": {
         "title": "Ноутбуки",
+        "title_ro": "Laptopuri",
         "icon": "LAPTOPS",
         "paths": [
             "noutbuki/acer",
@@ -109,6 +116,7 @@ CATEGORY_MAP: dict[str, dict] = {
     },
     "desktops": {
         "title": "Компьютеры",
+        "title_ro": "Calculatoare",
         "icon": "DESKTOPS",
         # Was "kompyutery-i-komplektuyuschie" — that slug actually resolves to
         # "Комплектующие к компьютерам" (RAM/HDD/motherboards/GPUs/etc, 1141
@@ -119,21 +127,25 @@ CATEGORY_MAP: dict[str, dict] = {
     },
     "networking": {
         "title": "Сети",
+        "title_ro": "Rețele",
         "icon": "NETWORKING",
         "paths": ["setevoe-oborudovanie"],
     },
     "appliances": {
         "title": "Бытовая техника",
+        "title_ro": "Electrocasnice",
         "icon": "APPLIANCES",
         "paths": ["mda-krupnobytovaya-tehnika", "sda-melkobytovaya-tehnika"],
     },
     "surveillance": {
         "title": "Видеонаблюдение",
+        "title_ro": "Supraveghere video",
         "icon": "SURVEILLANCE",
         "paths": ["novinki/ezviz-kamery-dlya-doma"],
     },
     "audio": {
         "title": "Аудиотехника",
+        "title_ro": "Audio",
         "icon": "AUDIO",
         "paths": [
             "audio-tehnika-gadzhety/naushniki",
@@ -147,13 +159,13 @@ CATEGORY_MAP: dict[str, dict] = {
     # one resolves to. "paths" is left empty: these were never scraped by the
     # old HTML scraper (app/scraper/), which is an unused fallback at this
     # point anyway — only app/sync/ (direct DB read) populates them.
-    "components": {"title": "Комплектующие", "icon": "COMPONENTS", "paths": []},
-    "accessories": {"title": "Аксессуары", "icon": "ACCESSORIES", "paths": []},
-    "peripherals": {"title": "Периферия", "icon": "PERIPHERALS", "paths": []},
-    "office": {"title": "Офисная техника", "icon": "OFFICE", "paths": []},
-    "gadgets": {"title": "Гаджеты", "icon": "GADGETS", "paths": []},
-    "phones": {"title": "Телефоны и планшеты", "icon": "PHONES", "paths": []},
-    "tvs": {"title": "Телевизоры", "icon": "TVS", "paths": []},
+    "components": {"title": "Комплектующие", "title_ro": "Componente", "icon": "COMPONENTS", "paths": []},
+    "accessories": {"title": "Аксессуары", "title_ro": "Accesorii", "icon": "ACCESSORIES", "paths": []},
+    "peripherals": {"title": "Периферия", "title_ro": "Periferice", "icon": "PERIPHERALS", "paths": []},
+    "office": {"title": "Офисная техника", "title_ro": "Echipamente de birou", "icon": "OFFICE", "paths": []},
+    "gadgets": {"title": "Гаджеты", "title_ro": "Gadgeturi", "icon": "GADGETS", "paths": []},
+    "phones": {"title": "Телефоны и планшеты", "title_ro": "Telefoane și tablete", "icon": "PHONES", "paths": []},
+    "tvs": {"title": "Телевизоры", "title_ro": "Televizoare", "icon": "TVS", "paths": []},
 }
 
 KNOWN_BRANDS = [

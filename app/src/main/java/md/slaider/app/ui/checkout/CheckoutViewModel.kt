@@ -18,6 +18,7 @@ import md.slaider.app.data.auth.AuthRepository
 import md.slaider.app.data.cart.CartLineItem
 import md.slaider.app.data.cart.CartRepository
 import md.slaider.app.data.order.OrderRepository
+import md.slaider.app.ui.strings.UiError
 import retrofit2.HttpException
 
 @HiltViewModel
@@ -61,8 +62,8 @@ class CheckoutViewModel @Inject constructor(
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting
 
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage
+    private val _errorMessage = MutableStateFlow<UiError?>(null)
+    val errorMessage: StateFlow<UiError?> = _errorMessage
 
     private val _orderConfirmedEvent = MutableSharedFlow<Int>()
     val orderConfirmedEvent: SharedFlow<Int> = _orderConfirmedEvent
@@ -149,7 +150,7 @@ class CheckoutViewModel @Inject constructor(
                     if (error is HttpException && error.code() == 401) {
                         _navigateToLoginEvent.emit(Unit)
                     } else {
-                        _errorMessage.value = "Не удалось отправить заявку — проверьте соединение и попробуйте снова"
+                        _errorMessage.value = UiError.ORDER_SUBMIT_FAILED
                     }
                 }
 

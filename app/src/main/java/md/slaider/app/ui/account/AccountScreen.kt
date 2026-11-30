@@ -35,6 +35,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import md.slaider.app.data.model.User
+import md.slaider.app.data.settings.AppLanguage
+import md.slaider.app.ui.strings.loc
+import md.slaider.app.ui.strings.text
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
@@ -47,13 +50,20 @@ fun AccountScreen(
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
     val currentUser by viewModel.currentUser.collectAsState()
+    val language by viewModel.language.collectAsState()
 
     val user = currentUser
     if (user == null) {
-        LoggedOutContent(onNavigateToLogin = onNavigateToLogin, onNavigateToRegister = onNavigateToRegister)
+        LoggedOutContent(
+            language = language,
+            onSelectLanguage = viewModel::setLanguage,
+            onNavigateToLogin = onNavigateToLogin,
+            onNavigateToRegister = onNavigateToRegister,
+        )
     } else {
         LoggedInContent(
             user = user,
+            language = language,
             viewModel = viewModel,
             onNavigateToWishlist = onNavigateToWishlist,
             onNavigateToOrderHistory = onNavigateToOrderHistory,
@@ -63,6 +73,8 @@ fun AccountScreen(
 
 @Composable
 private fun LoggedOutContent(
+    language: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onNavigateToLogin: () -> Unit,
     onNavigateToRegister: () -> Unit,
 ) {
@@ -78,13 +90,16 @@ private fun LoggedOutContent(
             modifier = Modifier.size(56.dp),
         )
         Text(
-            text = "Вы не вошли в аккаунт",
+            text = loc(ru = "Вы не вошли в аккаунт", ro = "Nu sunteți autentificat"),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
         )
         Text(
-            text = "Войдите или зарегистрируйтесь, чтобы видеть историю заказов и отложенные товары.",
+            text = loc(
+                ru = "Войдите или зарегистрируйтесь, чтобы видеть историю заказов и отложенные товары.",
+                ro = "Autentificați-vă sau înregistrați-vă pentru a vedea istoricul comenzilor și produsele favorite.",
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = SlaiderTextSecondary,
             textAlign = TextAlign.Center,
@@ -95,21 +110,26 @@ private fun LoggedOutContent(
             modifier = Modifier.fillMaxWidth().height(48.dp),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Войти")
+            Text(loc(ru = "Войти", ro = "Autentificare"))
         }
         OutlinedButton(
             onClick = onNavigateToRegister,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(48.dp),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Зарегистрироваться")
+            Text(loc(ru = "Зарегистрироваться", ro = "Înregistrare"))
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+        HorizontalDivider(color = SlaiderBorder)
+        LanguageRow(language = language, onSelect = onSelectLanguage)
     }
 }
 
 @Composable
 private fun LoggedInContent(
     user: User,
+    language: AppLanguage,
     viewModel: AccountViewModel,
     onNavigateToWishlist: () -> Unit,
     onNavigateToOrderHistory: () -> Unit,
@@ -124,7 +144,7 @@ private fun LoggedInContent(
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Text(
-            text = "Личный кабинет",
+            text = loc(ru = "Личный кабинет", ro = "Contul meu"),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(top = 24.dp, bottom = 20.dp),
         )
@@ -134,60 +154,67 @@ private fun LoggedInContent(
             Text(user.email, style = MaterialTheme.typography.bodyMedium, color = SlaiderTextSecondary)
             Text(user.phone, style = MaterialTheme.typography.bodyMedium, color = SlaiderTextSecondary)
             TextButton(onClick = viewModel::startEditing, modifier = Modifier.padding(top = 4.dp)) {
-                Text("Редактировать профиль")
+                Text(loc(ru = "Редактировать профиль", ro = "Editează profilul"))
             }
         } else {
             OutlinedTextField(
                 value = editName,
                 onValueChange = viewModel::onEditNameChange,
-                label = { Text("Имя") },
+                label = { Text(loc(ru = "Имя", ro = "Nume")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             )
             OutlinedTextField(
                 value = editPhone,
                 onValueChange = viewModel::onEditPhoneChange,
-                label = { Text("Телефон") },
+                label = { Text(loc(ru = "Телефон", ro = "Telefon")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             )
             Row {
                 Button(onClick = viewModel::saveProfile, enabled = !isSaving) {
-                    Text("Сохранить")
+                    Text(loc(ru = "Сохранить", ro = "Salvează"))
                 }
                 TextButton(onClick = viewModel::cancelEditing, modifier = Modifier.padding(start = 8.dp)) {
-                    Text("Отмена")
+                    Text(loc(ru = "Отмена", ro = "Anulează"))
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
         HorizontalDivider(color = SlaiderBorder)
-        AccountMenuRow(label = "История заказов", icon = Icons.AutoMirrored.Outlined.ReceiptLong, onClick = onNavigateToOrderHistory)
+        AccountMenuRow(label = loc(ru = "История заказов", ro = "Istoricul comenzilor"), icon = Icons.AutoMirrored.Outlined.ReceiptLong, onClick = onNavigateToOrderHistory)
         HorizontalDivider(color = SlaiderBorder)
-        AccountMenuRow(label = "Отложенные товары", icon = Icons.Outlined.FavoriteBorder, onClick = onNavigateToWishlist)
+        AccountMenuRow(label = loc(ru = "Отложенные товары", ro = "Produse favorite"), icon = Icons.Outlined.FavoriteBorder, onClick = onNavigateToWishlist)
+        HorizontalDivider(color = SlaiderBorder)
+        LanguageRow(language = language, onSelect = viewModel::setLanguage)
         HorizontalDivider(color = SlaiderBorder)
 
         Spacer(modifier = Modifier.height(24.dp))
 
         TextButton(onClick = viewModel::logout) {
-            Text("Выйти", color = MaterialTheme.colorScheme.error)
+            Text(loc(ru = "Выйти", ro = "Ieșire"), color = MaterialTheme.colorScheme.error)
         }
         TextButton(onClick = viewModel::onDeleteAccountClick) {
-            Text("Удалить аккаунт", color = MaterialTheme.colorScheme.error)
+            Text(loc(ru = "Удалить аккаунт", ro = "Șterge contul"), color = MaterialTheme.colorScheme.error)
         }
     }
 
     if (showDeleteAccountConfirm) {
         AlertDialog(
             onDismissRequest = viewModel::dismissDeleteAccountConfirm,
-            title = { Text("Удалить аккаунт?") },
+            title = { Text(loc(ru = "Удалить аккаунт?", ro = "Ștergeți contul?")) },
             text = {
                 Column {
-                    Text("Вы потеряете доступ к истории заказов и отложенным товарам. Это действие нельзя отменить самостоятельно.")
+                    Text(
+                        loc(
+                            ru = "Вы потеряете доступ к истории заказов и отложенным товарам. Это действие нельзя отменить самостоятельно.",
+                            ro = "Veți pierde accesul la istoricul comenzilor și produsele favorite. Această acțiune nu poate fi anulată singur.",
+                        ),
+                    )
                     if (deleteAccountError != null) {
                         Text(
-                            text = deleteAccountError ?: "",
+                            text = deleteAccountError?.text() ?: "",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(top = 8.dp),
@@ -197,15 +224,52 @@ private fun LoggedInContent(
             },
             confirmButton = {
                 TextButton(onClick = viewModel::confirmDeleteAccount, enabled = !isDeletingAccount) {
-                    Text(if (isDeletingAccount) "Удаление..." else "Удалить", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        if (isDeletingAccount) loc(ru = "Удаление...", ro = "Se șterge...") else loc(ru = "Удалить", ro = "Șterge"),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissDeleteAccountConfirm, enabled = !isDeletingAccount) {
-                    Text("Отмена")
+                    Text(loc(ru = "Отмена", ro = "Anulează"))
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun LanguageRow(language: AppLanguage, onSelect: (AppLanguage) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            loc(ru = "Язык каталога", ro = "Limba catalogului"),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        AppLanguage.entries.forEach { option ->
+            val isSelected = option == language
+            if (isSelected) {
+                Button(
+                    onClick = {},
+                    modifier = Modifier.padding(start = 8.dp).height(36.dp),
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(option.code.uppercase())
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { onSelect(option) },
+                    modifier = Modifier.padding(start = 8.dp).height(36.dp),
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(option.code.uppercase())
+                }
+            }
+        }
     }
 }
 

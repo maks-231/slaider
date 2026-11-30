@@ -47,6 +47,7 @@ import md.slaider.app.data.model.ProductSpec
 import md.slaider.app.ui.common.AvailabilityBadge
 import md.slaider.app.ui.common.ProductImage
 import md.slaider.app.ui.common.formatLeiOrAsk
+import md.slaider.app.ui.strings.loc
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
@@ -63,10 +64,11 @@ fun ProductDetailScreen(
     val isWishlisted by viewModel.isWishlisted.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val addedToCartText = loc(ru = "Добавлено в корзину", ro = "Adăugat în coș")
 
     LaunchedEffect(Unit) {
         viewModel.addedToCartEvent.collect {
-            scope.launch { snackbarHostState.showSnackbar("Добавлено в корзину") }
+            scope.launch { snackbarHostState.showSnackbar(addedToCartText) }
         }
     }
 
@@ -76,7 +78,7 @@ fun ProductDetailScreen(
 
     if (product == null) {
         Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
-            Text("Загрузка...", color = SlaiderTextSecondary)
+            Text(loc(ru = "Загрузка...", ro = "Se încarcă..."), color = SlaiderTextSecondary)
         }
         return
     }
@@ -99,14 +101,19 @@ fun ProductDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp),
                 ) {
+                    val backText = loc(ru = "Назад", ro = "Înapoi")
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = backText)
                     }
-                    Text("Назад", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(backText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     IconButton(onClick = viewModel::onWishlistClick) {
                         Icon(
                             imageVector = if (isWishlisted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = if (isWishlisted) "Убрать из отложенных" else "В отложенные",
+                            contentDescription = if (isWishlisted) {
+                                loc(ru = "Убрать из отложенных", ro = "Elimină din favorite")
+                            } else {
+                                loc(ru = "В отложенные", ro = "Adaugă la favorite")
+                            },
                             tint = if (isWishlisted) MaterialTheme.colorScheme.error else SlaiderTextSecondary,
                         )
                     }
@@ -122,7 +129,7 @@ fun ProductDetailScreen(
             item {
                 Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                     Text(
-                        "Код товара: ${current.sku}",
+                        "${loc(ru = "Код товара", ro = "Cod produs")}: ${current.sku}",
                         style = MaterialTheme.typography.bodySmall,
                         color = SlaiderTextSecondary,
                         modifier = Modifier.padding(top = 16.dp),
@@ -142,12 +149,12 @@ fun ProductDetailScreen(
                     }
 
                     if (current.specs.isNotEmpty()) {
-                        SectionTitle("Характеристики")
+                        SectionTitle(loc(ru = "Характеристики", ro = "Caracteristici"))
                         current.specs.forEach { spec -> SpecRow(spec) }
                     }
 
                     if (!current.description.isNullOrBlank()) {
-                        SectionTitle("Описание")
+                        SectionTitle(loc(ru = "Описание", ro = "Descriere"))
                         Text(
                             text = current.description.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
@@ -161,7 +168,7 @@ fun ProductDetailScreen(
             if (relatedProducts.isNotEmpty()) {
                 item {
                     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SectionTitle("Похожие товары")
+                        SectionTitle(loc(ru = "Похожие товары", ro = "Produse similare"))
                     }
                 }
                 items(relatedProducts, key = { "related-${it.id}" }) { related ->
@@ -261,7 +268,7 @@ private fun AddToCartBar(
             modifier = Modifier.weight(1f).height(48.dp),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Добавить в корзину")
+            Text(loc(ru = "Добавить в корзину", ro = "Adaugă în coș"))
         }
     }
 }

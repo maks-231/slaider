@@ -28,6 +28,7 @@ import md.slaider.app.data.model.Order
 import md.slaider.app.data.model.OrderLineItem
 import md.slaider.app.ui.common.OrderStatusBadge
 import md.slaider.app.ui.common.formatLei
+import md.slaider.app.ui.strings.loc
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
@@ -41,9 +42,9 @@ fun OrderDetailScreen(
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 24.dp)) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = loc(ru = "Назад", ro = "Înapoi"))
             }
-            Text("Заказ", style = MaterialTheme.typography.titleLarge)
+            Text(loc(ru = "Заказ", ro = "Comandă"), style = MaterialTheme.typography.titleLarge)
         }
 
         val current = order ?: return@Column
@@ -53,11 +54,11 @@ fun OrderDetailScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Заявка №${current.id}", style = MaterialTheme.typography.titleMedium)
+            Text("${loc(ru = "Заявка", ro = "Cererea")} №${current.id}", style = MaterialTheme.typography.titleMedium)
             OrderStatusBadge(current.status)
         }
 
-        SectionTitle("Товары")
+        SectionTitle(loc(ru = "Товары", ro = "Produse"))
         LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
             items(current.items) { item ->
                 ItemRow(item)
@@ -65,22 +66,25 @@ fun OrderDetailScreen(
             }
         }
 
-        SectionTitle("Доставка и оплата")
-        SummaryRow("Способ получения", current.deliveryLabel)
-        addressText(current)?.let { SummaryRow("Адрес", it) }
-        SummaryRow("Способ оплаты", current.paymentLabel)
-        SummaryRow("Контакт", "${current.contactName}, ${current.contactPhone}")
-        SummaryRow("Итого", formatLei(current.totalLei))
+        // deliveryLabel/paymentLabel are the store-facing record (always RU, see
+        // CheckoutOptions.kt) — not localized here, same reasoning as OrderConfirmedScreen.
+        SectionTitle(loc(ru = "Доставка и оплата", ro = "Livrare și plată"))
+        SummaryRow(loc(ru = "Способ получения", ro = "Mod de primire"), current.deliveryLabel)
+        addressText(current)?.let { SummaryRow(loc(ru = "Адрес", ro = "Adresă"), it) }
+        SummaryRow(loc(ru = "Способ оплаты", ro = "Mod de plată"), current.paymentLabel)
+        SummaryRow(loc(ru = "Контакт", ro = "Contact"), "${current.contactName}, ${current.contactPhone}")
+        SummaryRow(loc(ru = "Итого", ro = "Total"), formatLei(current.totalLei))
 
         Spacer(Modifier.height(24.dp))
     }
 }
 
+@Composable
 private fun addressText(order: Order): String? = when {
     order.deliveryAddress != null && order.clarifyAddressWithOperator ->
-        "${order.deliveryAddress} (уточнит оператор)"
+        "${order.deliveryAddress} (${loc(ru = "уточнит оператор", ro = "va fi precizat de operator")})"
     order.deliveryAddress != null -> order.deliveryAddress
-    order.clarifyAddressWithOperator -> "Уточнит оператор по телефону"
+    order.clarifyAddressWithOperator -> loc(ru = "Уточнит оператор по телефону", ro = "Va fi precizat de operator prin telefon")
     else -> null
 }
 

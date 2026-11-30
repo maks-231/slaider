@@ -9,14 +9,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import md.slaider.app.data.model.Availability
+import md.slaider.app.ui.strings.loc
 import md.slaider.app.ui.theme.SlaiderInStockBg
 import md.slaider.app.ui.theme.SlaiderInStockText
 import md.slaider.app.ui.theme.SlaiderOnOrderBg
 import md.slaider.app.ui.theme.SlaiderOnOrderText
 
+@Composable
 fun availabilityLabel(availability: Availability, stockQuantity: Int?): String = when (availability) {
-    Availability.IN_STOCK -> if (stockQuantity != null) "В наличии · $stockQuantity шт." else "В наличии"
-    Availability.ON_ORDER -> "Под заказ"
+    Availability.IN_STOCK -> if (stockQuantity != null) {
+        "${loc(ru = "В наличии", ro = "În stoc")} · $stockQuantity ${loc(ru = "шт.", ro = "buc.")}"
+    } else {
+        loc(ru = "В наличии", ro = "În stoc")
+    }
+    Availability.ON_ORDER -> loc(ru = "Под заказ", ro = "La comandă")
 }
 
 @Composable

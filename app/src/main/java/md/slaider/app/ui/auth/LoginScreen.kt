@@ -25,6 +25,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import md.slaider.app.ui.strings.loc
+import md.slaider.app.ui.strings.text
 import md.slaider.app.ui.theme.SlaiderBlue
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
@@ -52,7 +54,7 @@ fun LoginScreen(
             modifier = Modifier.padding(top = 48.dp),
         )
         Text(
-            text = "Войдите, чтобы продолжить покупки",
+            text = loc(ru = "Войдите, чтобы продолжить покупки", ro = "Autentificați-vă pentru a continua cumpărăturile"),
             style = MaterialTheme.typography.bodyMedium,
             color = SlaiderTextSecondary,
             modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
@@ -69,7 +71,7 @@ fun LoginScreen(
         OutlinedTextField(
             value = password,
             onValueChange = viewModel::onPasswordChange,
-            label = { Text("Пароль") },
+            label = { Text(loc(ru = "Пароль", ro = "Parolă")) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -78,7 +80,7 @@ fun LoginScreen(
 
         if (errorMessage != null) {
             Text(
-                text = errorMessage ?: "",
+                text = errorMessage?.text() ?: "",
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp),
@@ -94,7 +96,7 @@ fun LoginScreen(
             if (isLoading) {
                 CircularProgressIndicator(modifier = Modifier.height(20.dp), color = MaterialTheme.colorScheme.onPrimary)
             } else {
-                Text("Войти")
+                Text(loc(ru = "Войти", ro = "Autentificare"))
             }
         }
 
@@ -103,9 +105,9 @@ fun LoginScreen(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Нет аккаунта? ", color = SlaiderTextSecondary, style = MaterialTheme.typography.bodyMedium)
+            Text("${loc(ru = "Нет аккаунта?", ro = "Nu aveți cont?")} ", color = SlaiderTextSecondary, style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = onNavigateToRegister) {
-                Text("Зарегистрироваться")
+                Text(loc(ru = "Зарегистрироваться", ro = "Înregistrare"))
             }
         }
     }

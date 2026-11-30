@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import md.slaider.app.data.auth.AuthRepository
 import md.slaider.app.data.cart.CartRepository
+import md.slaider.app.ui.strings.UiError
 import retrofit2.HttpException
 
 enum class RegisterConflictField { EMAIL, PHONE }
@@ -45,8 +46,8 @@ class RegisterViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
 
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage
+    private val _errorMessage = MutableStateFlow<UiError?>(null)
+    val errorMessage: StateFlow<UiError?> = _errorMessage
 
     private val _conflictField = MutableStateFlow<RegisterConflictField?>(null)
     val conflictField: StateFlow<RegisterConflictField?> = _conflictField
@@ -122,15 +123,15 @@ class RegisterViewModel @Inject constructor(
         }
     }
 
-    private fun errorDetailsFor(error: Throwable): Pair<String, RegisterConflictField?> {
+    private fun errorDetailsFor(error: Throwable): Pair<UiError, RegisterConflictField?> {
         if (error is HttpException && error.code() == 409) {
             val body = error.response()?.errorBody()?.string().orEmpty()
             return when {
-                "Phone" in body -> "Этот номер телефона уже зарегистрирован" to RegisterConflictField.PHONE
-                "Email" in body -> "Этот email уже зарегистрирован" to RegisterConflictField.EMAIL
-                else -> "Этот email или номер телефона уже зарегистрирован" to null
+                "Phone" in body -> UiError.PHONE_TAKEN to RegisterConflictField.PHONE
+                "Email" in body -> UiError.EMAIL_TAKEN to RegisterConflictField.EMAIL
+                else -> UiError.EMAIL_OR_PHONE_TAKEN to null
             }
         }
-        return "Не удалось зарегистрироваться — проверьте соединение и попробуйте снова" to null
+        return UiError.REGISTER_FAILED to null
     }
 }

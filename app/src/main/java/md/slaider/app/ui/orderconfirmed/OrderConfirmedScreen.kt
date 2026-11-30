@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import md.slaider.app.data.model.Order
 import md.slaider.app.ui.common.formatLei
+import md.slaider.app.ui.strings.loc
 import md.slaider.app.ui.theme.SlaiderSuccessBg
 import md.slaider.app.ui.theme.SlaiderSuccessIcon
 import md.slaider.app.ui.theme.SlaiderSurfaceMuted
@@ -65,14 +66,14 @@ fun OrderConfirmedScreen(
         }
 
         Text(
-            text = "Заявка принята!",
+            text = loc(ru = "Заявка принята!", ro = "Cerere acceptată!"),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(top = 24.dp),
         )
 
         if (order != null) {
             Text(
-                text = "Заявка №${order!!.id}",
+                text = "${loc(ru = "Заявка", ro = "Cererea")} №${order!!.id}",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 8.dp),
@@ -80,7 +81,10 @@ fun OrderConfirmedScreen(
         }
 
         Text(
-            text = "Наш менеджер свяжется с вами в ближайшее время, чтобы подтвердить детали заказа и оплату.",
+            text = loc(
+                ru = "Наш менеджер свяжется с вами в ближайшее время, чтобы подтвердить детали заказа и оплату.",
+                ro = "Managerul nostru vă va contacta în curând pentru a confirma detaliile comenzii și plata.",
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = SlaiderTextSecondary,
             textAlign = TextAlign.Center,
@@ -98,14 +102,14 @@ fun OrderConfirmedScreen(
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).height(48.dp),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Вернуться в каталог")
+            Text(loc(ru = "Вернуться в каталог", ro = "Înapoi la catalog"))
         }
         OutlinedButton(
             onClick = onNavigateToOrderHistory,
             modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp).height(48.dp),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Мои заказы")
+            Text(loc(ru = "Мои заказы", ro = "Comenzile mele"))
         }
     }
 }
@@ -119,10 +123,13 @@ private fun OrderSummaryCard(order: Order, modifier: Modifier = Modifier) {
             .background(SlaiderSurfaceMuted)
             .padding(16.dp),
     ) {
-        SummaryRow("Товары", "${order.items.sumOf { it.quantity }} шт.")
-        SummaryRow("Доставка", order.deliveryLabel)
-        SummaryRow("Оплата", order.paymentLabel)
-        SummaryRow("Итого", formatLei(order.totalLei))
+        // deliveryLabel/paymentLabel are what was actually recorded on the order and
+        // shown to the store (always RU, see CheckoutOptions.kt) — intentionally not
+        // localized here, this is the same record the store's admin panel shows.
+        SummaryRow(loc(ru = "Товары", ro = "Produse"), "${order.items.sumOf { it.quantity }} ${loc(ru = "шт.", ro = "buc.")}")
+        SummaryRow(loc(ru = "Доставка", ro = "Livrare"), order.deliveryLabel)
+        SummaryRow(loc(ru = "Оплата", ro = "Plată"), order.paymentLabel)
+        SummaryRow(loc(ru = "Итого", ro = "Total"), formatLei(order.totalLei))
     }
 }
 

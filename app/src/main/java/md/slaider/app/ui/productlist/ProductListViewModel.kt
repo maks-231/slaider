@@ -12,14 +12,22 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Composable
 import kotlin.math.roundToInt
 import md.slaider.app.data.catalog.CatalogRepository
 import md.slaider.app.data.model.Category
 import md.slaider.app.data.model.Product
+import md.slaider.app.ui.strings.loc
 
 enum class SortOption(val label: String) {
     PRICE_ASC("Сначала дешевле"),
     PRICE_DESC("Сначала дороже"),
+}
+
+@Composable
+fun SortOption.displayLabel(): String = when (this) {
+    SortOption.PRICE_ASC -> loc(ru = "Сначала дешевле", ro = "Mai ieftin mai întâi")
+    SortOption.PRICE_DESC -> loc(ru = "Сначала дороже", ro = "Mai scump mai întâi")
 }
 
 @HiltViewModel

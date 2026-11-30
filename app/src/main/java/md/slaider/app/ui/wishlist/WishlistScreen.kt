@@ -35,6 +35,7 @@ import md.slaider.app.data.model.Product
 import md.slaider.app.ui.common.AvailabilityBadge
 import md.slaider.app.ui.common.ProductImage
 import md.slaider.app.ui.common.formatLeiOrAsk
+import md.slaider.app.ui.strings.loc
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
@@ -49,9 +50,9 @@ fun WishlistScreen(
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 24.dp)) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = loc(ru = "Назад", ro = "Înapoi"))
             }
-            Text("Отложенные товары", style = MaterialTheme.typography.titleLarge)
+            Text(loc(ru = "Отложенные товары", ro = "Produse favorite"), style = MaterialTheme.typography.titleLarge)
         }
 
         if (items.isEmpty()) {
@@ -86,7 +87,7 @@ private fun EmptyWishlist() {
             modifier = Modifier.size(48.dp),
         )
         Text(
-            "Список отложенных товаров пуст",
+            loc(ru = "Список отложенных товаров пуст", ro = "Lista de produse favorite este goală"),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = 12.dp),
         )
@@ -133,11 +134,11 @@ private fun WishlistRow(
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.padding(top = 8.dp),
             ) {
-                Text("В корзину")
+                Text(loc(ru = "В корзину", ro = "În coș"))
             }
         }
         IconButton(onClick = onRemove, modifier = Modifier.size(24.dp)) {
-            Icon(Icons.Outlined.Close, contentDescription = "Убрать из отложенных", tint = SlaiderTextSecondary)
+            Icon(Icons.Outlined.Close, contentDescription = loc(ru = "Убрать из отложенных", ro = "Elimină din favorite"), tint = SlaiderTextSecondary)
         }
     }
 }

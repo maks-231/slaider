@@ -49,6 +49,33 @@ class Product(Base):
     category: Mapped[Category] = relationship(back_populates="products")
 
 
+class ProductTranslation(Base):
+    """Per-language override of a product's text fields. RU stays the
+    default, living directly on Product (above) — this table only ever
+    holds the *other* languages (currently just "ro"), not a duplicate RU
+    copy. Composite PK, same shape as WishlistItem/CartItem below."""
+
+    __tablename__ = "product_translations"
+
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    lang_code: Mapped[str] = mapped_column(String, primary_key=True)
+    title: Mapped[str] = mapped_column(String)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    subcategory: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class CategoryTranslation(Base):
+    """Same idea as ProductTranslation, for the app's own curated category
+    titles (CATEGORY_MAP in config.py) — RU stays on Category.title, this
+    only holds non-RU overrides."""
+
+    __tablename__ = "category_translations"
+
+    category_id: Mapped[str] = mapped_column(ForeignKey("categories.id"), primary_key=True)
+    lang_code: Mapped[str] = mapped_column(String, primary_key=True)
+    title: Mapped[str] = mapped_column(String)
+
+
 class User(Base):
     __tablename__ = "users"
 

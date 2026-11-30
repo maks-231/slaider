@@ -10,15 +10,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import md.slaider.app.data.auth.AuthRepository
+import md.slaider.app.data.catalog.CatalogRepository
 import md.slaider.app.data.model.User
+import md.slaider.app.data.settings.AppLanguage
+import md.slaider.app.data.settings.LanguageStore
+import md.slaider.app.ui.strings.UiError
 
 @HiltViewModel
 class AccountViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val languageStore: LanguageStore,
+    private val catalogRepository: CatalogRepository,
 ) : ViewModel() {
 
     val currentUser: StateFlow<User?> = authRepository.currentUser
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val language: StateFlow<AppLanguage> = languageStore.languageFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppLanguage.RU)
 
     private val _isEditing = MutableStateFlow(false)
     val isEditing: StateFlow<Boolean> = _isEditing
@@ -38,8 +47,8 @@ class AccountViewModel @Inject constructor(
     private val _isDeletingAccount = MutableStateFlow(false)
     val isDeletingAccount: StateFlow<Boolean> = _isDeletingAccount
 
-    private val _deleteAccountError = MutableStateFlow<String?>(null)
-    val deleteAccountError: StateFlow<String?> = _deleteAccountError
+    private val _deleteAccountError = MutableStateFlow<UiError?>(null)
+    val deleteAccountError: StateFlow<UiError?> = _deleteAccountError
 
     fun startEditing() {
         val user = currentUser.value ?: return
@@ -69,6 +78,13 @@ class AccountViewModel @Inject constructor(
         }
     }
 
+    fun setLanguage(newLanguage: AppLanguage) {
+        viewModelScope.launch {
+            languageStore.saveLanguage(newLanguage)
+            catalogRepository.refetchAllCached()
+        }
+    }
+
     fun logout() {
         viewModelScope.launch { authRepository.logout() }
     }
@@ -88,7 +104,7 @@ class AccountViewModel @Inject constructor(
             authRepository.deactivateAccount()
                 .onSuccess { _showDeleteAccountConfirm.value = false }
                 .onFailure {
-                    _deleteAccountError.value = "Не удалось удалить аккаунт — проверьте соединение и попробуйте снова"
+                    _deleteAccountError.value = UiError.ACCOUNT_DELETE_FAILED
                 }
             _isDeletingAccount.value = false
         }

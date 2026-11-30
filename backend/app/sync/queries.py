@@ -55,7 +55,9 @@ def _guess_brand(title: str) -> str | None:
     return None
 
 
-def build_subcategory_titles(db: Session, roots: list[int]) -> dict[int, str | None]:
+def build_subcategory_titles(
+    db: Session, roots: list[int], lang_code: str = "ru"
+) -> dict[int, str | None]:
     """Maps every real category_id under each root to a useful "subcategory"
     bucket title, using one of two strategies depending on how many CS-Cart
     roots this app category has:
@@ -100,9 +102,10 @@ def build_subcategory_titles(db: Session, roots: list[int]) -> dict[int, str | N
             SELECT c.category_id, c.id_path, cd.category
             FROM cscart_categories c
             JOIN cscart_category_descriptions cd
-                ON cd.category_id = c.category_id AND cd.lang_code = 'ru'
+                ON cd.category_id = c.category_id AND cd.lang_code = :lang_code
             """
-        )
+        ),
+        {"lang_code": lang_code},
     ).fetchall()
 
     by_path = {row.id_path: row.category for row in rows}
@@ -194,7 +197,50 @@ def fetch_products_for_categories(
                 "stock_quantity": int(row.amount) if row.amount is not None else None,
                 "description": description,
                 "image_url": image_url,
+                # Not a Product column — run.py pops this before Product(**data).
+                # Carried through so run.py can look up the RO subcategory title
+                # for the same matched category without re-querying.
+                "_matched_category_id": row.matched_category_id,
             }
         )
 
     return products
+
+
+def fetch_product_translations(
+    db: Session, category_ids: list[int], lang_code: str
+) -> dict[str, dict]:
+    """Lightweight per-language title/description lookup for the given real
+    CS-Cart category ids — mirrors the description half of
+    fetch_products_for_categories() above (same HTML-stripping), without the
+    price/stock/image joins, since those aren't language-dependent.
+
+    Returns {product_id (str): {"title": ..., "description": ...}}.
+    """
+    if not category_ids:
+        return {}
+
+    rows = db.execute(
+        text(
+            """
+            SELECT DISTINCT
+                d.product_id,
+                d.product AS title,
+                d.full_description,
+                d.short_description
+            FROM cscart_product_descriptions d
+            JOIN cscart_products_categories pc
+                ON pc.product_id = d.product_id AND pc.category_id IN :category_ids
+            WHERE d.lang_code = :lang_code
+            """
+        ),
+        {"category_ids": tuple(category_ids), "lang_code": lang_code},
+    ).fetchall()
+
+    return {
+        str(row.product_id): {
+            "title": row.title,
+            "description": _strip_html(row.full_description) or _strip_html(row.short_description),
+        }
+        for row in rows
+    }

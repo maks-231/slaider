@@ -33,6 +33,7 @@ import md.slaider.app.data.model.Category
 import md.slaider.app.ui.common.ProductGridCard
 import md.slaider.app.ui.common.SlaiderSearchField
 import md.slaider.app.ui.common.toIllustrationRes
+import md.slaider.app.ui.strings.loc
 import md.slaider.app.ui.theme.SlaiderBorder
 
 @Composable
@@ -48,7 +49,7 @@ fun CatalogScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Text(
-            text = "Каталог",
+            text = loc(ru = "Каталог", ro = "Catalog"),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
         )
@@ -56,7 +57,10 @@ fun CatalogScreen(
 
         if (refreshFailed && categories.isEmpty()) {
             Text(
-                text = "Не удалось загрузить каталог. Проверьте подключение к backend-прокси.",
+                text = loc(
+                    ru = "Не удалось загрузить каталог. Проверьте подключение к backend-прокси.",
+                    ro = "Nu s-a putut încărca catalogul. Verificați conexiunea la backend.",
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 24.dp),
@@ -74,7 +78,10 @@ fun CatalogScreen(
             }
         } else if (results.isEmpty()) {
             Text(
-                text = "Ничего не найдено по запросу «$query»",
+                text = loc(
+                    ru = "Ничего не найдено по запросу «$query»",
+                    ro = "Nu s-a găsit nimic pentru „$query”",
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 24.dp),
             )

@@ -3,6 +3,7 @@ package md.slaider.app.data.catalog
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import md.slaider.app.data.local.catalog.CatalogDao
 import md.slaider.app.data.model.Category
@@ -41,6 +42,18 @@ class CatalogRepository @Inject constructor(
 
     suspend fun relatedProducts(categoryId: String, excludeProductId: String): List<Product> =
         dao.relatedProducts(categoryId, excludeProductId).map { it.toDomain() }
+
+    /** Re-fetches categories plus every category that currently has cached
+     * products — needed after a language switch, since CategoryEntity/
+     * ProductEntity have no language column, so Room just holds text in
+     * whichever language last answered. Without this, a screen already in
+     * the back stack (not currently composed) would keep showing the old
+     * language until something else happened to trigger a refresh. */
+    suspend fun refetchAllCached() {
+        refreshCategories()
+        val categoryIds = dao.observeAllProducts().first().map { it.categoryId }.distinct()
+        categoryIds.forEach { refreshCategoryProducts(it) }
+    }
 
     /** Tries the live search API first (richer, covers uncached categories); falls back
      * to whatever's already cached locally if the backend is unreachable. */

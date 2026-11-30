@@ -30,6 +30,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import md.slaider.app.data.model.Order
 import md.slaider.app.ui.common.OrderStatusBadge
 import md.slaider.app.ui.common.formatLei
+import md.slaider.app.ui.strings.loc
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
@@ -44,9 +45,9 @@ fun OrderHistoryScreen(
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 24.dp)) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = loc(ru = "Назад", ro = "Înapoi"))
             }
-            Text("История заказов", style = MaterialTheme.typography.titleLarge)
+            Text(loc(ru = "История заказов", ro = "Istoricul comenzilor"), style = MaterialTheme.typography.titleLarge)
         }
 
         if (orders.isEmpty()) {
@@ -76,7 +77,7 @@ private fun EmptyOrderHistory() {
             modifier = Modifier.size(48.dp),
         )
         Text(
-            "У вас пока нет заказов",
+            loc(ru = "У вас пока нет заказов", ro = "Nu aveți încă nicio comandă"),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = 12.dp),
         )
@@ -93,7 +94,7 @@ private fun OrderRow(order: Order, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Заказ №${order.id}", style = MaterialTheme.typography.titleMedium)
+            Text("${loc(ru = "Заказ", ro = "Comanda")} №${order.id}", style = MaterialTheme.typography.titleMedium)
             OrderStatusBadge(order.status)
         }
         Text(
@@ -116,7 +117,7 @@ private fun OrderRow(order: Order, onClick: () -> Unit) {
         ) {
             Text(formatLei(order.totalLei), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Подробнее →",
+                "${loc(ru = "Подробнее", ro = "Detalii")} →",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )

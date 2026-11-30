@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import md.slaider.app.data.auth.AuthRepository
 import md.slaider.app.data.cart.CartRepository
+import md.slaider.app.ui.strings.UiError
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
@@ -30,8 +31,8 @@ class LoginViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
 
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage
+    private val _errorMessage = MutableStateFlow<UiError?>(null)
+    val errorMessage: StateFlow<UiError?> = _errorMessage
 
     private val _loginSucceeded = MutableSharedFlow<Unit>()
     val loginSucceeded: SharedFlow<Unit> = _loginSucceeded
@@ -63,7 +64,7 @@ class LoginViewModel @Inject constructor(
                     cartRepository.mergeLocalIntoAccount(localCart)
                     _loginSucceeded.emit(Unit)
                 }
-                .onFailure { _errorMessage.value = "Неверный email или пароль" }
+                .onFailure { _errorMessage.value = UiError.INVALID_CREDENTIALS }
             _isLoading.value = false
         }
     }

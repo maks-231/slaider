@@ -42,6 +42,7 @@ import md.slaider.app.ui.common.ProductImage
 import md.slaider.app.data.cart.CartLineItem
 import md.slaider.app.ui.common.AvailabilityBadge
 import md.slaider.app.ui.common.formatLei
+import md.slaider.app.ui.strings.loc
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextSecondary
 
@@ -64,7 +65,7 @@ fun CartScreen(
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 20.dp)) {
             Text(
-                text = "Корзина",
+                text = loc(ru = "Корзина", ro = "Coș"),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
             )
@@ -88,7 +89,7 @@ fun CartScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Товары ($count)", style = MaterialTheme.typography.bodyMedium)
+                    Text("${loc(ru = "Товары", ro = "Produse")} ($count)", style = MaterialTheme.typography.bodyMedium)
                     Text(formatLei(total), style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -110,12 +111,12 @@ private fun EmptyCart(onBrowseCatalog: () -> Unit) {
             modifier = Modifier.size(48.dp),
         )
         Text(
-            "Корзина пуста",
+            loc(ru = "Корзина пуста", ro = "Coșul este gol"),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
         )
         OutlinedButton(onClick = onBrowseCatalog) {
-            Text("Перейти в каталог")
+            Text(loc(ru = "Перейти в каталог", ro = "Mergi la catalog"))
         }
     }
 }
@@ -160,7 +161,7 @@ private fun CartLineRow(
         }
         Column(horizontalAlignment = Alignment.End) {
             IconButton(onClick = onRemove, modifier = Modifier.size(24.dp)) {
-                Icon(Icons.Outlined.Close, contentDescription = "Удалить", tint = SlaiderTextSecondary)
+                Icon(Icons.Outlined.Close, contentDescription = loc(ru = "Удалить", ro = "Șterge"), tint = SlaiderTextSecondary)
             }
             Spacer(Modifier.height(8.dp))
             Text(formatLei(line.subtotalLei), style = MaterialTheme.typography.titleMedium)
@@ -172,6 +173,10 @@ private fun CartLineRow(
 private fun PromoCodeField() {
     var promoCode by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    val notSupportedText = loc(
+        ru = "Промокоды пока не поддерживаются в этой версии приложения",
+        ro = "Codurile promoționale nu sunt încă suportate în această versiune a aplicației",
+    )
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -181,18 +186,18 @@ private fun PromoCodeField() {
         OutlinedTextField(
             value = promoCode,
             onValueChange = { promoCode = it; message = null },
-            placeholder = { Text("Промокод") },
+            placeholder = { Text(loc(ru = "Промокод", ro = "Cod promoțional")) },
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = "Применить",
+            text = loc(ru = "Применить", ro = "Aplică"),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier
                 .padding(horizontal = 4.dp)
                 .clickable {
-                    message = "Промокоды пока не поддерживаются в этой версии приложения"
+                    message = notSupportedText
                 },
         )
     }
@@ -214,7 +219,7 @@ private fun CartSummaryBar(total: Int, onCheckout: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(20.dp),
     ) {
         Column {
-            Text("Итого", style = MaterialTheme.typography.bodySmall, color = SlaiderTextSecondary)
+            Text(loc(ru = "Итого", ro = "Total"), style = MaterialTheme.typography.bodySmall, color = SlaiderTextSecondary)
             Text(formatLei(total), style = MaterialTheme.typography.titleLarge)
         }
         Button(
@@ -222,7 +227,7 @@ private fun CartSummaryBar(total: Int, onCheckout: () -> Unit) {
             modifier = Modifier.weight(1f).height(48.dp),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Оформить заказ")
+            Text(loc(ru = "Оформить заказ", ro = "Finalizează comanda"))
         }
     }
 }
