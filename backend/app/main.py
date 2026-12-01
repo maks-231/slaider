@@ -93,9 +93,25 @@ def _migrate_product_category_text_to_translations() -> None:
     only "ro" in the translation table, was confusing: a plain
     `COUNT(*) WHERE lang_code='ru'` against the translation table read as
     "no Russian data" when it was just stored elsewhere). Backfills "ru"
-    translation rows from the old columns, then drops the old columns.
-    Idempotent — no-ops entirely once the columns are already gone, so safe
-    to call on every startup."""
+    translation rows from the old columns.
+
+    Does NOT drop the old columns — a first version tried
+    `ALTER TABLE ... DROP COLUMN` (works on this dev machine's SQLite
+    3.46.1) and crash-looped the production service, whose Python was
+    rebuilt from source there against a much older bundled SQLite that
+    doesn't support DROP COLUMN at all (added in SQLite 3.35, 2021):
+    `OperationalError: near "DROP": syntax error`. The old columns just sit
+    there unused instead — harmless, since `Product`/`Category` (app/
+    models.py) no longer declare them, and SQLAlchemy only ever SELECTs
+    the columns it has mapped, not `SELECT *`.
+
+    Idempotent two ways over: the `INSERT ... WHERE id NOT IN (...)` only
+    backfills rows that don't already have a "ru" translation, and the
+    `PRAGMA table_info` check below skips the backfill entirely once the
+    source columns are gone — which they already are on any machine that
+    ran the original (DROP COLUMN-attempting) version of this function
+    before the fix above landed, e.g. this dev machine. Safe to call on
+    every startup."""
     db = SessionLocal()
     try:
         columns = {row[1] for row in db.execute(text("PRAGMA table_info(products)")).fetchall()}
@@ -111,14 +127,6 @@ def _migrate_product_category_text_to_translations() -> None:
                     """
                 )
             )
-            db.commit()
-            for ddl in (
-                "ALTER TABLE products DROP COLUMN title",
-                "ALTER TABLE products DROP COLUMN description",
-                "ALTER TABLE products DROP COLUMN subcategory",
-            ):
-                db.execute(text(ddl))
-            db.commit()
 
         category_columns = {
             row[1] for row in db.execute(text("PRAGMA table_info(categories)")).fetchall()
@@ -135,9 +143,7 @@ def _migrate_product_category_text_to_translations() -> None:
                     """
                 )
             )
-            db.commit()
-            db.execute(text("ALTER TABLE categories DROP COLUMN title"))
-            db.commit()
+        db.commit()
     finally:
         db.close()
 
