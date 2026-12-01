@@ -428,11 +428,12 @@
   <div class="hero">
     <span class="hero-eyebrow"><span class="dot"></span> backend и приложение запущены сейчас</span>
     <h1 class="hero-title">Slaider.md — мобильное приложение для магазина электроники</h1>
-    <p class="hero-sub">Android-приложение на Kotlin/Compose плюс собственный backend на FastAPI, который синхронизирует каталог напрямую из базы CS-Cart. Этот обзор показывает, что уже работает, как этим пользоваться и как устроены админ-панели.</p>
+    <p class="hero-sub">Android-приложение на Kotlin/Compose плюс собственный backend на FastAPI, который синхронизирует каталог напрямую из базы CS-Cart. Backend теперь развёрнут на боевом сервере клиента (<span class="inline-code">slaider.md</span>), а каталог и весь интерфейс приложения доступны на русском и румынском. Этот обзор показывает, что уже работает, как этим пользоваться и как устроены админ-панели.</p>
     <div class="status-row">
-      <span class="status-chip good">● Backend: <b>http://192.168.100.8:8000</b></span>
-      <span class="status-chip good">● Приложение: установлено на телефон (Samsung SM-G996B)</span>
+      <span class="status-chip good">● Прод: <b>https://slaider.md/app/</b></span>
+      <span class="status-chip good">● Dev-backend (LAN): <b>http://192.168.100.8:8000</b></span>
       <span class="status-chip">Каталог: <b>13 категорий · 2595 товаров</b></span>
+      <span class="status-chip">Язык каталога: <b>RU / RO</b></span>
       <span class="status-chip">Этап разработки: <b>Phase 3c+</b></span>
     </div>
   </div>
@@ -450,6 +451,8 @@
       <li><a href="#checkout">Оформление заказа</a></li>
       <li><a href="#lifecycle">Письма и статусы</a></li>
       <li><a href="#admin">Админ-панели</a></li>
+      <li><a href="#language">Румынский язык</a></li>
+      <li><a href="#deploy">Прод-деплой</a></li>
       <li><a href="#run">Как запустить</a></li>
       <li><a href="#status">Статус и планы</a></li>
     </ol>
@@ -686,29 +689,66 @@
       <p class="note">Пароль админки задаётся в <span class="inline-code">backend/.env</span> → <span class="inline-code">ADMIN_PASSWORD</span> — не захардкожен и не показан здесь намеренно.</p>
     </section>
 
-    <section class="block" id="run">
-      <p class="block-kicker">11 · Практика</p>
-      <h2 class="block-title">Как это запущено сейчас</h2>
-      <p class="block-lede">Backend работает на компьютере и слушает всю локальную сеть, приложение на телефоне обращается к нему по Wi-Fi — отдельного хостинга пока нет.</p>
+    <section class="block" id="language">
+      <p class="block-kicker">11 · Локализация</p>
+      <h2 class="block-title">Каталог и весь интерфейс — на русском и румынском</h2>
+      <p class="block-lede">Переключатель языка лежит на вкладке «Аккаунт» и виден даже без входа — это настройка устройства, а не аккаунта. Переведено два независимых слоя: сам каталог (названия, описания, подкатегории — из реальной базы CS-Cart, где у магазина есть оба языка) и весь статический текст интерфейса (кнопки, заголовки, ошибки, экран условий использования).</p>
+      <div class="grid-admin">
+        <div class="admin-card">
+          <h3>Переключатель RU / RO</h3>
+          <p class="admin-sub">На вкладке «Аккаунт», рядом «Limba catalogului». Нажатие сразу переключает и текст приложения, и язык уже открытых экранов каталога.</p>
+          <figure class="shot wide">
+            <img src="08b_language_toggle.png" alt="Экран аккаунта на румынском языке с переключателем RU/RO" />
+            <figcaption>Cont · переключатель языка</figcaption>
+          </figure>
+        </div>
+        <div class="admin-card">
+          <h3>Категория «Комплектующие» на румынском</h3>
+          <p class="admin-sub">Название категории, счётчик товаров, подкатегории и сами товары — настоящий переведённый текст, не заглушка.</p>
+          <figure class="shot wide">
+            <img src="08c_ro_catalog.png" alt="Категория Componente на румынском языке со списком товаров" />
+            <figcaption>Componente · 1141 produse</figcaption>
+          </figure>
+        </div>
+      </div>
+      <p class="note">Перевод каталога зависит от того, что реально заполнено в CS-Cart: у части товаров (~56% описаний на момент проверки) румынское поле в самой базе магазина совпадает с русским — это не ошибка приложения, оно честно показывает то, что есть в источнике. Данные для магазина передаются всегда на русском (админка заказов и email-уведомления — RU-only), независимо от того, на каком языке оформлял заказ покупатель.</p>
+    </section>
 
-      <p class="cmd-label">Backend (уже запущен в фоне)</p>
+    <section class="block" id="deploy">
+      <p class="block-kicker">12 · Прод-деплой</p>
+      <h2 class="block-title">Backend теперь живёт не только на компьютере разработчика</h2>
+      <p class="block-lede">Backend развёрнут на существующем сервере клиента, на том же хосте, где крутится сам сайт slaider.md (VestaCP, systemd-сервис, автоперезапуск при падении).</p>
+      <ul class="feature-list">
+        <li><span class="mark">●</span><span class="body-text">Доступен по <span class="inline-code">https://slaider.md/app/</span> — путь на существующем домене, а не отдельный поддомен (у <span class="inline-code">api.slaider.md</span> есть независимая проблема с делегированием DNS на уровне регистратора, не чинится со стороны проекта).</span></li>
+        <li><span class="mark">●</span><span class="body-text">Только HTTPS — и API, и админ-панель (<span class="inline-code">/admin/orders</span>, <span class="inline-code">/admin/users</span>) требуют шифрованного соединения.</span></li>
+        <li><span class="mark">●</span><span class="body-text">У приложения два варианта сборки — <span class="inline-code">dev</span> (локальный backend по Wi-Fi, для разработки) и <span class="inline-code">prod</span> (боевой slaider.md) — ставятся на телефон одновременно, не конфликтуют.</span></li>
+      </ul>
+    </section>
+
+    <section class="block" id="run">
+      <p class="block-kicker">13 · Практика</p>
+      <h2 class="block-title">Как это запущено сейчас</h2>
+      <p class="block-lede">Для разработки backend можно поднять локально в сети Wi-Fi; для реального использования приложение уже ходит на прод-сервер клиента.</p>
+
+      <p class="cmd-label">Backend — локально для разработки</p>
       <pre class="cmd"><span class="c"># из backend/</span>
 source .venv/bin/activate
 uvicorn app.main:app --host 0.0.0.0 --port 8000</pre>
 
-      <p class="cmd-label">Приложение на телефоне (уже установлено)</p>
+      <p class="cmd-label">Приложение на телефоне</p>
       <pre class="cmd"><span class="c"># из корня проекта, телефон подключён по USB</span>
-./gradlew installDebug</pre>
+./gradlew installDevDebug   <span class="c"># локальный dev-backend по Wi-Fi</span>
+./gradlew installProdDebug  <span class="c"># боевой slaider.md</span></pre>
 
-      <p class="cmd-label">Админка</p>
-      <pre class="cmd">http://192.168.100.8:8000/admin/orders
-http://192.168.100.8:8000/admin/users</pre>
+      <p class="cmd-label">Админка (прод)</p>
+      <pre class="cmd">https://slaider.md/admin/orders
+https://slaider.md/admin/users</pre>
 
-      <p class="note">Адрес backend'а машинозависим — лежит в <span class="inline-code">local.properties</span> в корне проекта (<span class="inline-code">SLAIDER_API_BASE_URL</span>). При смене сети/IP компьютера его нужно обновить и переустановить приложение.</p>
+      <p class="note">Адрес dev-backend'а машинозависим — лежит в <span class="inline-code">local.properties</span> в корне проекта (<span class="inline-code">SLAIDER_API_BASE_URL_DEV</span>). Прод-адрес зашит в <span class="inline-code">prod</span>-сборку и не требует настройки на каждой машине.</p>
     </section>
 
     <section class="block" id="status">
-      <p class="block-kicker">12 · Итог</p>
+      <p class="block-kicker">14 · Итог</p>
       <h2 class="block-title">Что уже готово, что дальше</h2>
       <div class="table-wrap">
         <table class="data">
@@ -721,8 +761,10 @@ http://192.168.100.8:8000/admin/users</pre>
             <tr><td class="k">Корзина локально + синхронизация с аккаунтом</td><td><span class="status-badge live">● готово</span></td></tr>
             <tr><td class="k">Реальный заказ + история заказов</td><td><span class="status-badge live">● готово</span></td></tr>
             <tr><td class="k">Email-уведомления и админ-панели</td><td><span class="status-badge live">● готово</span></td></tr>
+            <tr><td class="k">Прод-деплой на сервере клиента (slaider.md)</td><td><span class="status-badge live">● готово</span></td></tr>
+            <tr><td class="k">Румынский язык (каталог + весь интерфейс)</td><td><span class="status-badge live">● готово</span></td></tr>
             <tr><td class="k">Push-уведомления (FCM)</td><td><span class="status-badge later">◐ только заготовка</span></td></tr>
-            <tr><td class="k">Румынский язык, рассрочка, онлайн-оплата</td><td><span class="status-badge later">○ Phase 4 / не запланировано</span></td></tr>
+            <tr><td class="k">Рассрочка, онлайн-оплата, сравнение товаров</td><td><span class="status-badge later">○ Phase 4 / не запланировано</span></td></tr>
           </tbody>
         </table>
       </div>
