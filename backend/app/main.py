@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.admin import router as admin_router
 from app.config import CSCART_IMAGES_DIR
 from app.db import SessionLocal, engine, get_db
-from app.localization import get_lang, localize_categories, localize_products
+from app.localization import get_lang, get_product_title, localize_categories, localize_products
 from app.models import (
     Base,
     CartItem,
@@ -85,13 +85,59 @@ def _ensure_user_is_active_column() -> None:
         db.close()
 
 
-def _ensure_product_subcategory_column() -> None:
+def _migrate_product_category_text_to_translations() -> None:
+    """One-time schema migration (2026-12-01): title/description/subcategory
+    moved off Product/Category and into ProductTranslation/
+    CategoryTranslation for every language, "ru" included — see
+    app/models.py's docstrings for why (the old split, "ru" on Product and
+    only "ro" in the translation table, was confusing: a plain
+    `COUNT(*) WHERE lang_code='ru'` against the translation table read as
+    "no Russian data" when it was just stored elsewhere). Backfills "ru"
+    translation rows from the old columns, then drops the old columns.
+    Idempotent — no-ops entirely once the columns are already gone, so safe
+    to call on every startup."""
     db = SessionLocal()
     try:
-        db.execute(text("ALTER TABLE products ADD COLUMN subcategory VARCHAR"))
-        db.commit()
-    except OperationalError:
-        db.rollback()
+        columns = {row[1] for row in db.execute(text("PRAGMA table_info(products)")).fetchall()}
+        if "title" in columns:
+            db.execute(
+                text(
+                    """
+                    INSERT INTO product_translations (product_id, lang_code, title, description, subcategory)
+                    SELECT id, 'ru', title, description, subcategory FROM products
+                    WHERE id NOT IN (
+                        SELECT product_id FROM product_translations WHERE lang_code = 'ru'
+                    )
+                    """
+                )
+            )
+            db.commit()
+            for ddl in (
+                "ALTER TABLE products DROP COLUMN title",
+                "ALTER TABLE products DROP COLUMN description",
+                "ALTER TABLE products DROP COLUMN subcategory",
+            ):
+                db.execute(text(ddl))
+            db.commit()
+
+        category_columns = {
+            row[1] for row in db.execute(text("PRAGMA table_info(categories)")).fetchall()
+        }
+        if "title" in category_columns:
+            db.execute(
+                text(
+                    """
+                    INSERT INTO category_translations (category_id, lang_code, title)
+                    SELECT id, 'ru', title FROM categories
+                    WHERE id NOT IN (
+                        SELECT category_id FROM category_translations WHERE lang_code = 'ru'
+                    )
+                    """
+                )
+            )
+            db.commit()
+            db.execute(text("ALTER TABLE categories DROP COLUMN title"))
+            db.commit()
     finally:
         db.close()
 
@@ -195,10 +241,10 @@ def _backfill_order_status_logs() -> None:
 _ensure_order_address_columns()
 _ensure_user_is_active_column()
 _ensure_user_fcm_token_column()
-_ensure_product_subcategory_column()
 _ensure_user_unique_indexes()
 _ensure_timestamp_columns()
 _backfill_order_status_logs()
+_migrate_product_category_text_to_translations()
 
 
 @app.get("/api/health")
@@ -286,13 +332,18 @@ def deactivate_me(
 
 
 @app.get("/api/wishlist", response_model=list[ProductOut])
-def get_wishlist(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return (
+def get_wishlist(
+    lang: str = Depends(get_lang),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    products = (
         db.query(Product)
         .join(WishlistItem, WishlistItem.product_id == Product.id)
         .filter(WishlistItem.user_id == current_user.id)
         .all()
     )
+    return localize_products(products, lang, db)
 
 
 @app.post("/api/wishlist/{product_id}", status_code=204)
@@ -387,12 +438,14 @@ def create_order(
             raise HTTPException(status_code=404, detail=f"Product not found: {item.product_id}")
 
         # Snapshot title/price from the catalog now — never trust a client-sent price.
+        # Always "ru": the admin panel/order emails are RU-only regardless of
+        # which language the customer was browsing in.
         price_lei = product.price_lei or 0
         total_lei += price_lei * item.quantity
         order.items.append(
             OrderItem(
                 product_id=product.id,
-                title=product.title,
+                title=get_product_title(product.id, "ru", db),
                 price_lei=price_lei,
                 quantity=item.quantity,
             )
@@ -457,16 +510,13 @@ def list_category_products(
         query = query.filter(Product.brand == brand)
     if subcategory:
         # The chip label the client sends back is whatever language it was
-        # shown in — a "ro" subcategory value only exists in the translation
-        # table, not on Product.subcategory (which always stays RU).
-        if lang == "ro":
-            matching_ids = db.query(ProductTranslation.product_id).filter(
-                ProductTranslation.lang_code == "ro",
-                ProductTranslation.subcategory == subcategory,
-            )
-            query = query.filter(Product.id.in_(matching_ids))
-        else:
-            query = query.filter(Product.subcategory == subcategory)
+        # shown in — subcategory only exists in the translation table now,
+        # same lookup shape for "ru" and "ro".
+        matching_ids = db.query(ProductTranslation.product_id).filter(
+            ProductTranslation.lang_code == lang,
+            ProductTranslation.subcategory == subcategory,
+        )
+        query = query.filter(Product.id.in_(matching_ids))
     return localize_products(query.all(), lang, db)
 
 
@@ -502,18 +552,18 @@ def get_related_products(
 @app.get("/api/search", response_model=list[ProductOut])
 def search_products(q: str, lang: str = Depends(get_lang), db: Session = Depends(get_db)):
     needle = f"%{q.strip()}%"
-    query = db.query(Product).filter(Product.is_active == True)  # noqa: E712
-    if lang == "ro":
-        # Also match products whose RO translation title contains the query
-        # — a Romanian-typed search term often won't appear in the RU title.
-        ro_matches = db.query(ProductTranslation.product_id).filter(
-            ProductTranslation.lang_code == "ro",
-            ProductTranslation.title.ilike(needle),
-        )
-        query = query.filter(
-            (Product.title.ilike(needle)) | (Product.id.in_(ro_matches))
-        )
-    else:
-        query = query.filter(Product.title.ilike(needle))
+    # For "ro", also match the "ru" title — a Romanian-typed query often
+    # won't appear in the Romanian title's exact wording either, and
+    # widening to both keeps today's search recall unchanged now that "ru"
+    # moved into the same translation table "ro" already lived in.
+    langs_to_match = ["ro", "ru"] if lang == "ro" else ["ru"]
+    matching_ids = db.query(ProductTranslation.product_id).filter(
+        ProductTranslation.lang_code.in_(langs_to_match),
+        ProductTranslation.title.ilike(needle),
+    )
+    query = db.query(Product).filter(
+        Product.is_active == True,  # noqa: E712
+        Product.id.in_(matching_ids),
+    )
     products = query.limit(50).all()
     return localize_products(products, lang, db)

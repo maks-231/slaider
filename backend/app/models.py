@@ -9,34 +9,32 @@ class Base(DeclarativeBase):
 
 
 class Category(Base):
+    """Holds only language-independent fields — title lives exclusively in
+    CategoryTranslation (below), for every language including "ru", same
+    shape as CS-Cart's own categories/category_descriptions split. See
+    CategoryTranslation's docstring for why there's no title column here."""
+
     __tablename__ = "categories"
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
-    title: Mapped[str] = mapped_column(String)
     icon: Mapped[str] = mapped_column(String)
 
     products: Mapped[list["Product"]] = relationship(back_populates="category")
 
 
 class Product(Base):
+    """Holds only language-independent fields — title/description/
+    subcategory live exclusively in ProductTranslation (below), for every
+    language including "ru". See ProductTranslation's docstring."""
+
     __tablename__ = "products"
 
     id: Mapped[str] = mapped_column(String, primary_key=True)  # CS-Cart product id (sku)
     category_id: Mapped[str] = mapped_column(ForeignKey("categories.id"))
     brand: Mapped[str | None] = mapped_column(String, nullable=True)
-    # The real CS-Cart leaf category's title (e.g. "Жесткие диски", "Мониторы"
-    # for a product in app category "components") — added 2026-11-20 so a
-    # broad, heterogeneous app category (e.g. "Комплектующие" mixing RAM,
-    # monitors, HDDs, GPUs) can be narrowed down, the same way the brand
-    # filter already narrows laptops. Unlike brand (regex-guessed from the
-    # title), this is read directly from cscart_products_categories — no
-    # guessing involved.
-    subcategory: Mapped[str | None] = mapped_column(String, nullable=True)
-    title: Mapped[str] = mapped_column(String)
     price_lei: Mapped[int | None] = mapped_column(Integer, nullable=True)
     availability: Mapped[str] = mapped_column(String)  # "IN_STOCK" | "ON_ORDER"
     stock_quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_url: Mapped[str | None] = mapped_column(String, nullable=True)
     # False when the product disappeared from a sync run (removed/disabled at
     # the source) — kept, not deleted, since WishlistItem/OrderItem reference
@@ -50,10 +48,17 @@ class Product(Base):
 
 
 class ProductTranslation(Base):
-    """Per-language override of a product's text fields. RU stays the
-    default, living directly on Product (above) — this table only ever
-    holds the *other* languages (currently just "ro"), not a duplicate RU
-    copy. Composite PK, same shape as WishlistItem/CartItem below."""
+    """A product's text fields, one row per language — including "ru".
+    There is deliberately no title/description/subcategory on Product
+    itself (above): every language, "ru" included, is resolved the same
+    way, by (product_id, lang_code), mirroring CS-Cart's own
+    products/product_descriptions split (cscart_product_descriptions has a
+    "ru" row for every product too). This replaced an earlier design where
+    "ru" lived directly on Product and this table only held "ro" overrides
+    — that split caused real confusion (a `COUNT(*) WHERE lang_code='ru'`
+    against this table read as "0 Russian rows exist" when Russian data was
+    actually fine, just stored elsewhere) and was reverted 2026-12-01.
+    Composite PK, same shape as WishlistItem/CartItem below."""
 
     __tablename__ = "product_translations"
 
@@ -66,8 +71,8 @@ class ProductTranslation(Base):
 
 class CategoryTranslation(Base):
     """Same idea as ProductTranslation, for the app's own curated category
-    titles (CATEGORY_MAP in config.py) — RU stays on Category.title, this
-    only holds non-RU overrides."""
+    titles (CATEGORY_MAP in config.py) — one row per language, "ru"
+    included, nothing on Category itself."""
 
     __tablename__ = "category_translations"
 

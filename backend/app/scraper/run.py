@@ -5,7 +5,7 @@ Usage: python -m app.scraper.run
 
 from app.config import CATEGORY_MAP
 from app.db import SessionLocal, engine
-from app.models import Base, Category, Product
+from app.models import Base, Category, CategoryTranslation, Product, ProductTranslation
 from app.scraper.categories import collect_product_urls
 from app.scraper.product_detail import parse_product
 
@@ -16,11 +16,10 @@ def run() -> None:
 
     try:
         for category_id, category_info in CATEGORY_MAP.items():
+            db.merge(Category(id=category_id, icon=category_info["icon"]))
             db.merge(
-                Category(
-                    id=category_id,
-                    title=category_info["title"],
-                    icon=category_info["icon"],
+                CategoryTranslation(
+                    category_id=category_id, lang_code="ru", title=category_info["title"]
                 )
             )
         db.commit()
@@ -48,9 +47,19 @@ def run() -> None:
                         continue
                     seen_product_ids.add(data["id"])
 
+                    title = data.pop("title")
+                    description = data.pop("description", None)
                     db.merge(Product(**data))
+                    db.merge(
+                        ProductTranslation(
+                            product_id=data["id"],
+                            lang_code="ru",
+                            title=title,
+                            description=description,
+                        )
+                    )
                     price = data["price_lei"]
-                    print(f"    {data['id']}  {data['title'][:60]!r}  {price} Lei")
+                    print(f"    {data['id']}  {title[:60]!r}  {price} Lei")
 
             db.commit()
 

@@ -25,12 +25,9 @@ from app.config import CATEGORY_MAP
 
 _TRACKED_FIELDS = (
     "brand",
-    "subcategory",
-    "title",
     "price_lei",
     "availability",
     "stock_quantity",
-    "description",
     "image_url",
     "is_active",
 )
@@ -61,16 +58,16 @@ def run() -> None:
         _ensure_is_active_column(db)
 
         for category_id, category_info in CATEGORY_MAP.items():
+            db.merge(Category(id=category_id, icon=category_info["icon"]))
+            # Category titles are hand-curated in config.py (CATEGORY_MAP),
+            # not read from CS-Cart — both "ru" and "ro" come from there.
             db.merge(
-                Category(
-                    id=category_id,
+                CategoryTranslation(
+                    category_id=category_id,
+                    lang_code="ru",
                     title=category_info["title"],
-                    icon=category_info["icon"],
                 )
             )
-            # Romanian catalog support (2026-11-30) — app category titles are
-            # hand-curated, not from CS-Cart, so there's no "ru" row to query
-            # back out; title_ro just lives in config.py next to title.
             db.merge(
                 CategoryTranslation(
                     category_id=category_id,
@@ -94,6 +91,12 @@ def run() -> None:
             seen_ids: set[str] = set()
             for data in products:
                 matched_category_id = data.pop("_matched_category_id")
+                # title/description/subcategory aren't Product columns
+                # anymore — they live in ProductTranslation for every
+                # language, "ru" included (see app/models.py).
+                ru_title = data.pop("title")
+                ru_description = data.pop("description")
+                ru_subcategory = data.pop("subcategory")
                 data["category_id"] = category_id
                 data["is_active"] = True
                 seen_ids.add(data["id"])
@@ -108,17 +111,26 @@ def run() -> None:
                 else:
                     unchanged_count += 1
 
-                # Romanian catalog support (2026-11-30): no diff-tracking here
-                # (unlike Product above) — same unconditional db.merge() every
-                # run as the Category loop just above, that's cheap enough at
-                # this scale and keeps this simple.
+                # Text fields always get an unconditional merge (no
+                # diff-tracking, unlike the non-text Product fields above) —
+                # cheap enough at this scale and keeps both languages'
+                # handling identical.
+                db.merge(
+                    ProductTranslation(
+                        product_id=data["id"],
+                        lang_code="ru",
+                        title=ru_title,
+                        description=ru_description,
+                        subcategory=ru_subcategory,
+                    )
+                )
                 ro_text = translations_ro.get(data["id"])
                 db.merge(
                     ProductTranslation(
                         product_id=data["id"],
                         lang_code="ro",
-                        title=ro_text["title"] if ro_text else data["title"],
-                        description=ro_text["description"] if ro_text else data["description"],
+                        title=ro_text["title"] if ro_text else ru_title,
+                        description=ro_text["description"] if ro_text else ru_description,
                         subcategory=subcategory_titles_ro.get(matched_category_id),
                     )
                 )
