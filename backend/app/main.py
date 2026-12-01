@@ -89,29 +89,38 @@ def _migrate_product_category_text_to_translations() -> None:
     """One-time schema migration (2026-12-01): title/description/subcategory
     moved off Product/Category and into ProductTranslation/
     CategoryTranslation for every language, "ru" included — see
-    app/models.py's docstrings for why (the old split, "ru" on Product and
-    only "ro" in the translation table, was confusing: a plain
-    `COUNT(*) WHERE lang_code='ru'` against the translation table read as
-    "no Russian data" when it was just stored elsewhere). Backfills "ru"
-    translation rows from the old columns.
+    app/models.py's docstrings for why. Backfills "ru" translation rows
+    from the old columns, then drops the old columns via the classic
+    SQLite table-rebuild (CREATE new table -> copy rows -> DROP old ->
+    RENAME), never `ALTER TABLE ... DROP COLUMN`.
 
-    Does NOT drop the old columns — a first version tried
-    `ALTER TABLE ... DROP COLUMN` (works on this dev machine's SQLite
-    3.46.1) and crash-looped the production service, whose Python was
-    rebuilt from source there against a much older bundled SQLite that
-    doesn't support DROP COLUMN at all (added in SQLite 3.35, 2021):
-    `OperationalError: near "DROP": syntax error`. The old columns just sit
-    there unused instead — harmless, since `Product`/`Category` (app/
-    models.py) no longer declare them, and SQLAlchemy only ever SELECTs
-    the columns it has mapped, not `SELECT *`.
+    Two things went wrong before landing on this shape, both found by
+    actually running this against the production server, not just
+    locally:
 
-    Idempotent two ways over: the `INSERT ... WHERE id NOT IN (...)` only
-    backfills rows that don't already have a "ru" translation, and the
-    `PRAGMA table_info` check below skips the backfill entirely once the
-    source columns are gone — which they already are on any machine that
-    ran the original (DROP COLUMN-attempting) version of this function
-    before the fix above landed, e.g. this dev machine. Safe to call on
-    every startup."""
+    1. `ALTER TABLE ... DROP COLUMN` (SQLite 3.35+) worked fine on this
+       dev machine's SQLite 3.46.1 but crash-looped the production
+       service — its Python was rebuilt from source there against a much
+       older bundled SQLite with no DROP COLUMN support at all
+       ("near DROP: syntax error"). The rebuild-via-temp-table approach
+       below only ever uses CREATE/INSERT/DROP TABLE/RENAME, which have
+       existed in SQLite forever — no version floor.
+    2. Leaving the old columns in place *without* dropping them (the fix
+       that followed the above) seemed harmless — `Product`/`Category`
+       don't map them anymore, so normal ORM reads/writes never touch
+       them — but `products.title`/`categories.title` were originally
+       declared NOT NULL with no default. Every INSERT for a genuinely
+       *new* product (`app/sync/run.py`'s `db.add(Product(**data))` path,
+       which naturally omits `title` since the ORM class has no such
+       attribute anymore) violated that constraint and crashed the sync
+       the moment it hit a product this install hadn't seen before. Not
+       hit immediately because most products already existed and only
+       went through the `db.merge()` (update) path, which never touches
+       unmapped columns either way.
+
+    Idempotent — guarded by `PRAGMA table_info`, so both the backfill and
+    the rebuild are no-ops once a table no longer has the old columns.
+    Safe to call on every startup."""
     db = SessionLocal()
     try:
         columns = {row[1] for row in db.execute(text("PRAGMA table_info(products)")).fetchall()}
@@ -127,6 +136,40 @@ def _migrate_product_category_text_to_translations() -> None:
                     """
                 )
             )
+            db.commit()
+            db.execute(text("DROP TABLE IF EXISTS products_new"))
+            db.execute(
+                text(
+                    """
+                    CREATE TABLE products_new (
+                        id VARCHAR NOT NULL,
+                        category_id VARCHAR NOT NULL,
+                        brand VARCHAR,
+                        price_lei INTEGER,
+                        availability VARCHAR NOT NULL,
+                        stock_quantity INTEGER,
+                        image_url VARCHAR,
+                        is_active BOOLEAN NOT NULL,
+                        scraped_at DATETIME NOT NULL,
+                        PRIMARY KEY (id),
+                        FOREIGN KEY(category_id) REFERENCES categories (id)
+                    )
+                    """
+                )
+            )
+            db.execute(
+                text(
+                    """
+                    INSERT INTO products_new
+                        (id, category_id, brand, price_lei, availability, stock_quantity, image_url, is_active, scraped_at)
+                    SELECT id, category_id, brand, price_lei, availability, stock_quantity, image_url, is_active, scraped_at
+                    FROM products
+                    """
+                )
+            )
+            db.execute(text("DROP TABLE products"))
+            db.execute(text("ALTER TABLE products_new RENAME TO products"))
+            db.commit()
 
         category_columns = {
             row[1] for row in db.execute(text("PRAGMA table_info(categories)")).fetchall()
@@ -143,7 +186,23 @@ def _migrate_product_category_text_to_translations() -> None:
                     """
                 )
             )
-        db.commit()
+            db.commit()
+            db.execute(text("DROP TABLE IF EXISTS categories_new"))
+            db.execute(
+                text(
+                    """
+                    CREATE TABLE categories_new (
+                        id VARCHAR NOT NULL,
+                        icon VARCHAR NOT NULL,
+                        PRIMARY KEY (id)
+                    )
+                    """
+                )
+            )
+            db.execute(text("INSERT INTO categories_new (id, icon) SELECT id, icon FROM categories"))
+            db.execute(text("DROP TABLE categories"))
+            db.execute(text("ALTER TABLE categories_new RENAME TO categories"))
+            db.commit()
     finally:
         db.close()
 
