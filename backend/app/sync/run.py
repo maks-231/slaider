@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from app.db import SessionLocal, engine
+from app.migrations import migrate_product_category_text_to_translations
 from app.models import Base, Category, CategoryTranslation, Product, ProductTranslation
 from app.sync.category_map import CATEGORY_ROOTS
 from app.sync.cscart_db import CscartSessionLocal
@@ -56,6 +57,13 @@ def run() -> None:
 
     try:
         _ensure_is_active_column(db)
+        # A separate entrypoint from app/main.py, which never gets imported
+        # here — so this needs to run its own copy of the schema migration
+        # rather than relying on the web service having been restarted with
+        # the new code first. See app/migrations.py's docstring: skipping
+        # this is exactly what crashed this sync on production (2026-12-01)
+        # with a NOT NULL violation on the old products.title column.
+        migrate_product_category_text_to_translations(db)
 
         for category_id, category_info in CATEGORY_MAP.items():
             db.merge(Category(id=category_id, icon=category_info["icon"]))
