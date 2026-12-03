@@ -1,7 +1,6 @@
 package md.slaider.app.ui.catalog
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -34,7 +34,7 @@ import md.slaider.app.ui.common.ProductGridCard
 import md.slaider.app.ui.common.SlaiderSearchField
 import md.slaider.app.ui.common.toIllustrationRes
 import md.slaider.app.ui.strings.loc
-import md.slaider.app.ui.theme.SlaiderBorder
+import md.slaider.app.ui.theme.SlaiderCardBg
 
 @Composable
 fun CatalogScreen(
@@ -107,7 +107,7 @@ private fun CategoryCard(category: Category, onClick: () -> Unit) {
             .fillMaxWidth()
             .aspectRatio(1.65f)
             .clip(RoundedCornerShape(12.dp))
-            .border(BorderStroke(1.dp, SlaiderBorder), RoundedCornerShape(12.dp))
+            .background(SlaiderCardBg)
             .clickable(onClick = onClick)
             .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -118,7 +118,8 @@ private fun CategoryCard(category: Category, onClick: () -> Unit) {
             contentDescription = null,
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(14.dp)),
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White),
         )
         Text(
             text = category.title,

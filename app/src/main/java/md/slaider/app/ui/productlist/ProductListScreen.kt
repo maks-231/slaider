@@ -62,7 +62,7 @@ import md.slaider.app.ui.common.toIllustrationRes
 import md.slaider.app.ui.strings.LocalAppLanguage
 import md.slaider.app.ui.strings.loc
 import md.slaider.app.data.settings.AppLanguage
-import md.slaider.app.ui.theme.SlaiderBackground
+import md.slaider.app.ui.theme.SlaiderSurface
 import md.slaider.app.ui.theme.SlaiderBorder
 import md.slaider.app.ui.theme.SlaiderTextPrimary
 import md.slaider.app.ui.theme.SlaiderTextSecondary
@@ -267,7 +267,7 @@ fun ProductListScreen(
                 DropdownMenu(
                     expanded = sortMenuExpanded,
                     onDismissRequest = { sortMenuExpanded = false },
-                    containerColor = SlaiderBackground,
+                    containerColor = SlaiderSurface,
                 ) {
                     SortOption.entries.forEach { option ->
                         DropdownMenuItem(
@@ -342,7 +342,7 @@ private fun MultiSelectDropdown(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = SlaiderBackground,
+            containerColor = SlaiderSurface,
         ) {
             options.forEach { option ->
                 DropdownMenuItem(

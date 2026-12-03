@@ -35,7 +35,8 @@ Everything through Phase 3c plus the production deployment is implemented and ve
 | Online card payment | Declined | 2026-11-19 decision — don't raise with client or propose unprompted |
 | Play Store publication | Not planned, permanently | 2026-11-29 decision — not "not yet" |
 | `api.slaider.md` subdomain DNS | Won't be fixed, permanently | 2026-11-29 decision — `/app/` path-prefix workaround stays |
-| Hosting/budget, priorities, catalog coverage, language, branding | Client questions | Non-technical, independent of code, from `plans/CLIENT-MEETING-QUESTIONS.md` |
+| Hosting/budget | Answered 2026-12-03 | Client confirmed: hosting stays on the existing `138.201.191.254` server (already paying ~€14/mo for it), no separate server/budget — matches the production deployment already done |
+| Priorities, branding | Client questions | Non-technical, independent of code, from `plans/CLIENT-MEETING-QUESTIONS.md` |
 | `TermsScreen` legal review | Draft only | Not a blocker now that Play Store publication isn't happening |
 | Automated tests | None yet | Business logic still thin enough that manual testing covers it |
 
@@ -45,7 +46,7 @@ Everything through Phase 3c plus the production deployment is implemented and ve
 
 This also happens to be reinforced by a hard technical blocker, not just preference: `plans/CSCART-API-FINDINGS.md` documents a confirmed CS-Cart bug on this install — `POST /api/orders/` (order creation) doesn't work via the REST API at all, because this install runs in "Simple Ultimate" mode, where `fn_ult_init_company_id()` forces `runtime.company_id` to `0` for any admin-area request (`AREA == 'A'`), and `fn_place_order()` checks that value directly with no fallback. Catalog reads (`GET /api/products`/`/api/categories`) do work — only order creation is broken. So even if the client meeting happened and access were granted, the order-creation half of the original Phase 3.5 pitch wouldn't work today without a patch on the client's CS-Cart install.
 
-**Status of the still-open, API-unrelated questions in `plans/CLIENT-MEETING-QUESTIONS.md`**: Question 1 (API access) and Question 2 (customers-as-real-CS-Cart-customers) are moot now. Question 3 (notification channel) is answered — email, already built. **Play Store question is also answered: no Play Store deployment is planned at all (user decision, 2026-11-29)** — don't scope publication requirements (adaptive icon densities, Data Safety form, store review) for this project. Remaining questions 4 (hosting/budget), 5–9 (priorities, online payment, catalog coverage, language, branding) are independent of this decision and still worth asking the client whenever that meeting happens.
+**Status of the still-open, API-unrelated questions in `plans/CLIENT-MEETING-QUESTIONS.md`**: Question 1 (API access) and Question 2 (customers-as-real-CS-Cart-customers) are moot now. Question 3 (notification channel) is answered — email, already built. **Play Store question is also answered: no Play Store deployment is planned at all (user decision, 2026-11-29)** — don't scope publication requirements (adaptive icon densities, Data Safety form, store review) for this project. **Question 4 (hosting/budget) is answered 2026-12-03**: the client confirmed hosting stays on the existing `138.201.191.254` server (the same box running slaider.md, already paying ~€14/mo for it) — matches the production deployment already done, no separate hosting decision needed. **Question 9 (language) is answered**: RU + RO, both already implemented (see the Romanian localization implementation notes below). Remaining questions 5 (priorities) and 10 (branding) are still worth asking the client whenever that meeting happens.
 
 ### Android build commands
 

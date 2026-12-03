@@ -1,7 +1,6 @@
 package md.slaider.app.ui.common
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import md.slaider.app.data.model.Product
-import md.slaider.app.ui.theme.SlaiderBorder
+import md.slaider.app.ui.theme.SlaiderCardBg
 
 @Composable
 fun ProductGridCard(
@@ -30,7 +29,7 @@ fun ProductGridCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .border(BorderStroke(1.dp, SlaiderBorder), RoundedCornerShape(12.dp))
+            .background(SlaiderCardBg)
             .clickable(onClick = onClick)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -46,6 +45,7 @@ fun ProductGridCard(
         Text(
             text = product.title,
             style = MaterialTheme.typography.bodyMedium,
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
