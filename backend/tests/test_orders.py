@@ -1,3 +1,6 @@
+from unittest.mock import MagicMock
+
+
 def _order_payload(items, **overrides):
     payload = {
         "delivery_method": "PICKUP",
@@ -143,3 +146,69 @@ def test_new_order_starts_pending(auth_client, make_category, make_product):
     client, _ = auth_client()
     resp = client.post("/api/orders", json=_order_payload([{"product_id": "p1", "quantity": 1}]))
     assert resp.json()["status"] == "PENDING"
+
+
+def test_create_order_rejects_zero_quantity(auth_client, make_category, make_product):
+    make_category(id="laptops")
+    make_product("p1", "laptops")
+    client, _ = auth_client()
+    resp = client.post("/api/orders", json=_order_payload([{"product_id": "p1", "quantity": 0}]))
+    assert resp.status_code == 422
+
+
+def test_create_order_rejects_negative_quantity(auth_client, make_category, make_product):
+    make_category(id="laptops")
+    make_product("p1", "laptops", price_lei=1000)
+    client, _ = auth_client()
+    resp = client.post("/api/orders", json=_order_payload([{"product_id": "p1", "quantity": -5}]))
+    assert resp.status_code == 422
+
+
+def test_create_order_rejects_quantity_above_99(auth_client, make_category, make_product):
+    make_category(id="laptops")
+    make_product("p1", "laptops")
+    client, _ = auth_client()
+    resp = client.post("/api/orders", json=_order_payload([{"product_id": "p1", "quantity": 100}]))
+    assert resp.status_code == 422
+
+
+def test_create_order_rejects_duplicate_product_id(auth_client, make_category, make_product):
+    make_category(id="laptops")
+    make_product("p1", "laptops")
+    client, _ = auth_client()
+    resp = client.post(
+        "/api/orders",
+        json=_order_payload(
+            [{"product_id": "p1", "quantity": 1}, {"product_id": "p1", "quantity": 2}]
+        ),
+    )
+    assert resp.status_code == 400
+    assert "Duplicate" in resp.json()["detail"]
+
+
+def test_create_order_sends_emails_via_background_task_with_a_fresh_db_row(
+    monkeypatch, auth_client, make_category, make_product
+):
+    import app.main as main
+
+    make_category(id="laptops")
+    make_product("p1", "laptops")
+    client, _ = auth_client()
+
+    notify_mock = MagicMock()
+    received_mock = MagicMock()
+    monkeypatch.setattr(main, "send_order_notification", notify_mock)
+    monkeypatch.setattr(main, "send_order_received_email", received_mock)
+
+    resp = client.post("/api/orders", json=_order_payload([{"product_id": "p1", "quantity": 1}]))
+    assert resp.status_code == 200
+    order_id = resp.json()["id"]
+
+    # TestClient drives the ASGI app to completion synchronously, so the
+    # BackgroundTasks scheduled during the request have already run by the
+    # time .post() returns.
+    notify_mock.assert_called_once()
+    received_mock.assert_called_once()
+    assert notify_mock.call_args[0][0].id == order_id
+    assert received_mock.call_args[0][0].id == order_id
+    assert received_mock.call_args[0][1] == "user@example.com"

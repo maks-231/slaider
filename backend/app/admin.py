@@ -8,6 +8,7 @@ system. The session cookie reuses the existing JWT helpers from security.py
 with a fixed "admin" subject instead of a real User id.
 """
 
+import secrets
 from datetime import datetime, timedelta, timezone
 from html import escape
 from urllib.parse import quote
@@ -22,6 +23,7 @@ from app.config import ADMIN_PASSWORD, JWT_ALGORITHM, JWT_SECRET_KEY
 from app.db import get_db
 from app.models import Order, OrderItem, OrderStatusLog, User
 from app.notifications import send_order_status_update_email
+from app.rate_limit import rate_limit
 
 router = APIRouter(prefix="/admin")
 
@@ -145,8 +147,12 @@ def login_page(error: bool = False):
 
 
 @router.post("/login")
-def login_submit(password: str = Form(...)):
-    if not ADMIN_PASSWORD or password != ADMIN_PASSWORD:
+def login_submit(
+    request: Request,
+    password: str = Form(...),
+    _rate_limit: None = Depends(rate_limit("admin-login", max_attempts=5, window_seconds=300)),
+):
+    if not ADMIN_PASSWORD or not secrets.compare_digest(password, ADMIN_PASSWORD):
         return RedirectResponse(url="/admin/login?error=1", status_code=303)
 
     response = RedirectResponse(url="/admin/orders", status_code=303)
@@ -156,6 +162,7 @@ def login_submit(password: str = Form(...)):
         max_age=_SESSION_MINUTES * 60,
         httponly=True,
         samesite="lax",
+        secure=request.url.scheme == "https",
     )
     return response
 

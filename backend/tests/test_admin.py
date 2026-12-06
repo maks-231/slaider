@@ -1,6 +1,9 @@
 from unittest.mock import MagicMock
 
+from fastapi.testclient import TestClient
+
 import app.admin as admin
+from app.main import app as fastapi_app
 
 
 def _create_order(client, make_category, make_product, register_user, **overrides):
@@ -40,6 +43,33 @@ def test_login_correct_password_sets_cookie_and_redirects(client):
     assert resp.status_code == 303
     assert resp.headers["location"] == "/admin/orders"
     assert "admin_session" in resp.cookies
+
+
+def test_login_rate_limited_after_too_many_wrong_attempts(client):
+    for _ in range(5):
+        resp = client.post("/admin/login", data={"password": "wrong"}, follow_redirects=False)
+        assert resp.status_code == 303
+        assert "error=1" in resp.headers["location"]
+
+    resp = client.post(
+        "/admin/login", data={"password": "test-admin-password"}, follow_redirects=False
+    )
+    assert resp.status_code == 429
+
+
+def test_login_cookie_not_secure_over_plain_http(client):
+    resp = client.post(
+        "/admin/login", data={"password": "test-admin-password"}, follow_redirects=False
+    )
+    assert "secure" not in resp.headers["set-cookie"].lower()
+
+
+def test_login_cookie_secure_over_https():
+    https_client = TestClient(fastapi_app, base_url="https://testserver")
+    resp = https_client.post(
+        "/admin/login", data={"password": "test-admin-password"}, follow_redirects=False
+    )
+    assert "secure" in resp.headers["set-cookie"].lower()
 
 
 def test_orders_page_redirects_to_login_when_unauthenticated(client):

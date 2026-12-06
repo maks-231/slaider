@@ -22,12 +22,19 @@ from fastapi.testclient import TestClient
 
 from app.main import app as fastapi_app
 from app.models import Base, Category, CategoryTranslation, Product, ProductTranslation
+from app.rate_limit import _reset_for_tests as _reset_rate_limits
 
 
 @pytest.fixture(autouse=True)
 def reset_db():
     Base.metadata.drop_all(bind=test_engine)
     Base.metadata.create_all(bind=test_engine)
+    yield
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    _reset_rate_limits()
     yield
 
 

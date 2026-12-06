@@ -4,6 +4,21 @@ def test_register_returns_token(client, register_user):
     assert "access_token" in resp.json()
 
 
+def test_register_rejects_malformed_email(client, register_user):
+    resp = register_user(email="not-an-email")
+    assert resp.status_code == 422
+
+
+def test_register_rejects_short_password(client, register_user):
+    resp = register_user(password="short")
+    assert resp.status_code == 422
+
+
+def test_register_rejects_malformed_phone(client, register_user):
+    resp = register_user(phone="abc")
+    assert resp.status_code == 422
+
+
 def test_register_rejects_duplicate_email(client, register_user):
     register_user(email="dupe@example.com", phone="+37360000001")
     resp = register_user(email="dupe@example.com", phone="+37360000002")
@@ -49,6 +64,20 @@ def test_login_rejects_deactivated_account(client, register_user):
         "/api/auth/login", json={"email": "gone@example.com", "password": "correcthorse"}
     )
     assert resp.status_code == 401
+
+
+def test_login_rate_limited_after_too_many_attempts(client, register_user):
+    register_user(email="limited@example.com", password="correcthorse")
+    for _ in range(10):
+        resp = client.post(
+            "/api/auth/login", json={"email": "limited@example.com", "password": "wrongpassword"}
+        )
+        assert resp.status_code == 401
+
+    resp = client.post(
+        "/api/auth/login", json={"email": "limited@example.com", "password": "correcthorse"}
+    )
+    assert resp.status_code == 429
 
 
 def test_get_me_requires_auth(client):

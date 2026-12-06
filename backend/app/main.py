@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
@@ -24,6 +24,7 @@ from app.models import (
     WishlistItem,
 )
 from app.notifications import send_order_notification, send_order_received_email, send_welcome_email
+from app.rate_limit import rate_limit
 from app.schemas import (
     CartItemOut,
     CartSetQuantityRequest,
@@ -231,7 +232,11 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @app.post("/api/auth/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(
+    payload: LoginRequest,
+    db: Session = Depends(get_db),
+    _rate_limit: None = Depends(rate_limit("login", max_attempts=10, window_seconds=300)),
+):
     user = db.query(User).filter(User.email == payload.email).first()
     if (
         user is None
@@ -364,14 +369,36 @@ def clear_cart(current_user: User = Depends(get_current_user), db: Session = Dep
     db.commit()
 
 
+def _send_order_creation_emails(order_id: int, recipient_email: str) -> None:
+    # Runs after the request's db session (Depends(get_db)) has already
+    # closed, so `order` can't be the request-scoped ORM instance — a lazy
+    # relationship access (e.g. _item_row_html's item.product.image_url)
+    # on a detached instance would raise DetachedInstanceError. Open a fresh
+    # session instead and re-fetch by id.
+    db = SessionLocal()
+    try:
+        order = db.get(Order, order_id)
+        if order is None:
+            return
+        send_order_notification(order)
+        send_order_received_email(order, recipient_email)
+    finally:
+        db.close()
+
+
 @app.post("/api/orders", response_model=OrderOut)
 def create_order(
     payload: OrderCreateRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     if not payload.items:
         raise HTTPException(status_code=400, detail="Order must have at least one item")
+
+    product_ids = [item.product_id for item in payload.items]
+    if len(set(product_ids)) != len(product_ids):
+        raise HTTPException(status_code=400, detail="Duplicate product_id in order items")
 
     order = Order(
         user_id=current_user.id,
@@ -415,8 +442,7 @@ def create_order(
     db.add(OrderStatusLog(order_id=order.id, status=order.status))
     db.commit()
 
-    send_order_notification(order)
-    send_order_received_email(order, current_user.email)
+    background_tasks.add_task(_send_order_creation_emails, order.id, current_user.email)
 
     return order
 

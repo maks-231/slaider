@@ -1,6 +1,8 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+PHONE_PATTERN = r"^\+?[0-9]{8,15}$"
 
 
 class CategoryOut(BaseModel):
@@ -28,9 +30,9 @@ class ProductOut(BaseModel):
 
 class RegisterRequest(BaseModel):
     name: str
-    email: str
-    phone: str
-    password: str
+    email: EmailStr
+    phone: str = Field(pattern=PHONE_PATTERN)
+    password: str = Field(min_length=8)
 
 
 class LoginRequest(BaseModel):
@@ -40,7 +42,7 @@ class LoginRequest(BaseModel):
 
 class ProfileUpdateRequest(BaseModel):
     name: str
-    phone: str
+    phone: str = Field(pattern=PHONE_PATTERN)
 
 
 class FcmTokenRequest(BaseModel):
@@ -63,7 +65,7 @@ class TokenResponse(BaseModel):
 
 class OrderItemCreate(BaseModel):
     product_id: str
-    quantity: int
+    quantity: int = Field(gt=0, le=99)
 
 
 class OrderCreateRequest(BaseModel):
