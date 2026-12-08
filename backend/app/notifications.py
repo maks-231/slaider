@@ -280,6 +280,36 @@ def _build_order_received_html(order: Order) -> tuple[str, list[InlineImage]]:
     return html, images
 
 
+def send_test_email(to: str) -> bool:
+    """Admin panel's "send test email" button (app/admin.py's /system page) —
+    unlike every other send_* here, the caller needs to know whether it
+    actually went out, since the whole point is verifying SMTP_* values
+    before trusting them for real order emails. Note this checks whatever
+    SMTP_*/STORE_NOTIFICATION_EMAIL are currently loaded in this process, not
+    a pending .env edit — config.py only re-reads .env on the next restart.
+    """
+    if not SMTP_HOST or not SMTP_PORT or not SMTP_USERNAME or not SMTP_PASSWORD:
+        return False
+
+    message = EmailMessage()
+    message["Subject"] = "Slaider admin — тестовое письмо"
+    message["From"] = SMTP_FROM
+    message["To"] = to
+    message.set_content(
+        "Это тестовое письмо, отправленное из админ-панели Slaider.\n"
+        "Если вы его получили — текущие настройки SMTP работают верно."
+    )
+    try:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as smtp:
+            smtp.starttls()
+            smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
+            smtp.send_message(message)
+        return True
+    except Exception:
+        logger.exception("Failed to send test email")
+        return False
+
+
 def send_order_received_email(order: Order, recipient_email: str) -> None:
     html, images = _build_order_received_html(order)
     _send_email(

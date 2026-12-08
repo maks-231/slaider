@@ -21,6 +21,7 @@ captures/
 # Backend (Python)
 backend/.venv/
 backend/catalog.db
+backend/catalog.db.bak.*
 backend/__pycache__/
 backend/app/**/__pycache__/
 backend/tests/__pycache__/

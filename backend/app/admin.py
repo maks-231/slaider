@@ -8,21 +8,38 @@ system. The session cookie reuses the existing JWT helpers from security.py
 with a fixed "admin" subject instead of a real User id.
 """
 
+import os
+import re
 import secrets
+import shutil
+import subprocess
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 from html import escape
+from pathlib import Path
 from urllib.parse import quote
 
 import jwt
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session
 
-from app.config import ADMIN_PASSWORD, JWT_ALGORITHM, JWT_SECRET_KEY
-from app.db import get_db
+from app.config import (
+    ADMIN_PASSWORD,
+    JWT_ALGORITHM,
+    JWT_SECRET_KEY,
+    SMTP_FROM,
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_USERNAME,
+    STORE_NOTIFICATION_EMAIL,
+    update_env_values,
+)
+from app.db import DB_PATH, get_db
 from app.models import Order, OrderItem, OrderStatusLog, User
-from app.notifications import send_order_status_update_email
+from app.notifications import send_order_status_update_email, send_test_email
 from app.rate_limit import rate_limit
 
 router = APIRouter(prefix="/admin")
@@ -86,6 +103,7 @@ def _admin_nav(active: str) -> str:
         ("orders", "/admin/orders", "Заказы"),
         ("users", "/admin/users", "Пользователи"),
         ("logs", "/admin/logs", "Логи"),
+        ("system", "/admin/system", "Система"),
     ]
     items = "".join(
         f'<a href="{href}" style="margin-right:16px;{"font-weight:700;" if key == active else ""}">{label}</a>'
@@ -859,3 +877,387 @@ def logs_page(
     }});
   </script>
 </body></html>"""
+
+
+# === Система: пароль, email-настройки, синхронизация каталога, перезапуск,
+# архивы БД (2026-12-08) ===
+
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+_BACKUP_NAME_RE = re.compile(r"^catalog\.db\.bak\.[A-Za-z0-9_]+$")
+
+# In-memory only (one operator, one process) — survives until a restart, which
+# is fine since a restart is exactly when a running sync would be interrupted
+# anyway.
+_sync_status: dict = {"running": False, "started_at": None, "finished_at": None, "returncode": None, "output": ""}
+_sync_lock = threading.Lock()
+
+
+def _run_sync_subprocess() -> None:
+    with _sync_lock:
+        _sync_status.update(running=True, started_at=datetime.now(timezone.utc), finished_at=None, returncode=None, output="")
+    try:
+        result = subprocess.run(
+            ["./run_sync.sh"],
+            cwd=_BACKEND_DIR,
+            capture_output=True,
+            text=True,
+            timeout=1800,
+        )
+        output, returncode = (result.stdout + result.stderr), result.returncode
+    except Exception as exc:  # noqa: BLE001 — surfaced to the admin as the log output, not raised
+        output, returncode = f"Ошибка запуска run_sync.sh: {exc}", -1
+    with _sync_lock:
+        _sync_status.update(running=False, finished_at=datetime.now(timezone.utc), returncode=returncode, output=output[-20000:])
+
+
+def _delayed_exit() -> None:
+    # Gives the current HTTP response time to flush before the process dies.
+    # os._exit (not sys.exit/raise SystemExit) skips Python's normal cleanup
+    # and atexit handlers entirely — intentional, this is meant to look like
+    # a crash to systemd so Restart=on-failure actually fires (a clean exit(0)
+    # would not trigger it). See knowledge/.../Прод-деплой for why no sudo/
+    # systemctl call is used instead.
+    time.sleep(0.7)
+    os._exit(1)
+
+
+def _list_backups() -> list[Path]:
+    return sorted(_BACKEND_DIR.glob("catalog.db.bak.*"), key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def _format_size(num_bytes: int) -> str:
+    if num_bytes >= 1024 * 1024:
+        return f"{num_bytes / (1024 * 1024):.1f} МБ"
+    return f"{num_bytes / 1024:.0f} КБ"
+
+
+_BACKUP_PAGE_SIZE = 10
+
+
+@router.get("/system", response_class=HTMLResponse)
+def system_page(request: Request, toast: str | None = None, backup_page: int = 1):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    with _sync_lock:
+        sync = dict(_sync_status)
+
+    if sync["running"]:
+        sync_state_html = '<span style="color:#2563EB;font-weight:600;">Выполняется…</span>'
+    elif sync["finished_at"] is None:
+        sync_state_html = '<span style="color:#888;">Ещё не запускалась</span>'
+    elif sync["returncode"] == 0:
+        sync_state_html = (
+            f'<span style="color:#16a34a;font-weight:600;">Успешно</span> '
+            f'· завершена {sync["finished_at"].strftime("%Y-%m-%d %H:%M:%S")}'
+        )
+    else:
+        sync_state_html = (
+            f'<span style="color:#c0392b;font-weight:600;">Ошибка (код {sync["returncode"]})</span> '
+            f'· завершена {sync["finished_at"].strftime("%Y-%m-%d %H:%M:%S")}'
+        )
+    sync_output_html = (
+        f'<pre style="background:#111;color:#ddd;padding:12px;border-radius:8px;overflow:auto;'
+        f'max-height:300px;font-size:12px;margin-top:8px;">{escape(sync["output"])}</pre>'
+        if sync["output"] else ""
+    )
+
+    backups_all = _list_backups()
+    total_backups = len(backups_all)
+    total_backup_pages = max(1, -(-total_backups // _BACKUP_PAGE_SIZE))
+    backup_page = max(1, min(backup_page, total_backup_pages))
+    backups = backups_all[(backup_page - 1) * _BACKUP_PAGE_SIZE : backup_page * _BACKUP_PAGE_SIZE]
+    shown_from = (backup_page - 1) * _BACKUP_PAGE_SIZE + 1 if total_backups else 0
+    shown_to = min(backup_page * _BACKUP_PAGE_SIZE, total_backups)
+
+    def _backup_page_link(target_page: int, label: str) -> str:
+        disabled = target_page < 1 or target_page > total_backup_pages or target_page == backup_page
+        if disabled:
+            return f'<span style="color:#bbb;padding:4px 10px;">{label}</span>'
+        return (
+            f'<a href="javascript:void(0)" onclick="loadBackupsPage({target_page})" '
+            f'style="padding:4px 10px;">{label}</a>'
+        )
+
+    backup_pager_html = f"""
+      <div id="backupsPager" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px;color:#555;">
+        <div>Показано {shown_from}–{shown_to} из {total_backups}</div>
+        <div>
+          {_backup_page_link(backup_page - 1, "← Пред.")}
+          <span style="padding:0 8px;">Стр. {backup_page} из {total_backup_pages}</span>
+          {_backup_page_link(backup_page + 1, "След. →")}
+        </div>
+      </div>
+    """
+
+    backup_rows = "".join(
+        f"""
+        <tr>
+          <td>{escape(p.name)}</td>
+          <td>{datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")}</td>
+          <td>{_format_size(p.stat().st_size)}</td>
+          <td style="display:flex;gap:8px;">
+            <a class="btn" href="/admin/system/backups/{quote(p.name)}/download">Скачать</a>
+            <form method="post" action="/admin/system/backups/{quote(p.name)}/delete"
+                  onsubmit="return confirm('Удалить архив {escape(p.name)}? Это необратимо.');">
+              <button type="submit" style="background:#c0392b;">Удалить</button>
+            </form>
+          </td>
+        </tr>"""
+        for p in backups
+    )
+    if not backups:
+        backup_rows = '<tr><td colspan="4" style="text-align:center;color:#888;padding:16px;">Архивов пока нет</td></tr>'
+
+    toast_html = _toast_html(escape(toast)) if toast else ""
+
+    return f"""\
+<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — система</title>
+<style>{_PAGE_STYLE}
+  .card{{background:#fff;border-radius:8px;padding:20px;margin-bottom:20px;}}
+  .card h3{{margin-top:0;}}
+  .card label{{display:block;margin-bottom:12px;font-size:13px;color:#111;}}
+  .card input{{width:100%;box-sizing:border-box;padding:7px 8px;margin-top:4px;font-size:14px;}}
+  .card .row{{display:flex;gap:12px;}}
+  .card .row > label{{flex:1;}}
+  .hint{{color:#111;font-size:12px;margin-top:-8px;margin-bottom:12px;}}
+  table.backups td{{vertical-align:middle;}}
+</style></head><body>
+  {toast_html}
+  <div class="top">
+    <div>
+      {_admin_nav("system")}
+      <h2>Система</h2>
+    </div>
+    <a href="/admin/logout">Выйти</a>
+  </div>
+
+  <div class="card">
+    <h3>Пароль админки</h3>
+    <form method="post" action="/admin/system/password" style="max-width:420px;">
+      <div class="row">
+        <label>Новый пароль<input type="password" name="new_password" minlength="8" required></label>
+        <label>Повторите пароль<input type="password" name="confirm_password" minlength="8" required></label>
+      </div>
+      <div class="hint">Применится после перезапуска backend'а (кнопка ниже).</div>
+      <button type="submit" class="btn">Сохранить пароль</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Email-уведомления</h3>
+    <form method="post" action="/admin/system/email" style="max-width:520px;">
+      <label>Email магазина (куда приходят уведомления о заказах)
+        <input type="email" name="store_notification_email" value="{escape(STORE_NOTIFICATION_EMAIL or "")}">
+      </label>
+      <div class="row">
+        <label>SMTP host<input type="text" name="smtp_host" value="{escape(SMTP_HOST or "")}"></label>
+        <label>SMTP port<input type="text" name="smtp_port" value="{escape(str(SMTP_PORT) if SMTP_PORT else "")}"></label>
+      </div>
+      <label>SMTP логин (email отправителя)
+        <input type="text" name="smtp_username" value="{escape(SMTP_USERNAME or "")}">
+      </label>
+      <label>SMTP пароль (app password) — оставьте пустым, чтобы не менять
+        <input type="password" name="smtp_password" placeholder="••••••••">
+      </label>
+      <label>Отправитель (From) — по умолчанию совпадает с SMTP-логином
+        <input type="text" name="smtp_from" value="{escape(SMTP_FROM or "")}">
+      </label>
+      <div class="hint">Применится после перезапуска backend'а.</div>
+      <button type="submit" class="btn">Сохранить настройки email</button>
+    </form>
+    <form method="post" action="/admin/system/email/test" style="margin-top:12px;max-width:520px;display:flex;gap:8px;align-items:flex-end;">
+      <label style="flex:1;margin-bottom:0;">Отправить тестовое письмо на
+        <input type="email" name="test_recipient" required placeholder="you@example.com">
+      </label>
+      <button type="submit" class="btn">Отправить</button>
+    </form>
+    <div class="hint" style="margin-top:8px;">Тест использует настройки, уже применённые в текущем процессе (не несохранённые/неперезапущенные изменения выше).</div>
+  </div>
+
+  <div class="card">
+    <h3>Синхронизация каталога с CS-Cart</h3>
+    <p>{sync_state_html}</p>
+    {sync_output_html}
+    <form method="post" action="/admin/system/sync" style="margin-top:12px;">
+      <button type="submit" class="btn" {"disabled" if sync["running"] else ""}>Запустить синхронизацию</button>
+    </form>
+    <div class="hint" style="margin-top:8px;">Запускает run_sync.sh (бэкапит catalog.db, затем тянет свежие категории/товары/цены из CS-Cart). Может занять несколько минут.</div>
+  </div>
+
+  <div class="card">
+    <h3>Перезапуск backend</h3>
+    <form method="post" action="/admin/system/restart"
+          onsubmit="return confirm('Перезапустить backend сейчас? Приложение будет недоступно несколько секунд.');">
+      <button type="submit" class="btn" style="background:#c0392b;">Перезапустить backend</button>
+    </form>
+    <div class="hint" style="margin-top:8px;">На проде поднимется сам (systemd). При локальном запуске без systemd процесс просто остановится — придётся запускать uvicorn заново руками.</div>
+  </div>
+
+  <div class="card">
+    <h3>Архивы базы (catalog.db.bak.*)</h3>
+    <form method="post" action="/admin/system/backups/create" style="margin-bottom:12px;">
+      <button type="submit" class="btn">Создать бэкап сейчас</button>
+    </form>
+    <table class="backups">
+      <thead><tr><th>Файл</th><th>Дата</th><th>Размер</th><th>Действия</th></tr></thead>
+      <tbody id="backupsBody">{backup_rows}</tbody>
+    </table>
+    {backup_pager_html}
+  </div>
+  <script>
+    function loadBackupsPage(page) {{
+      fetch('/admin/system?backup_page=' + page)
+        .then((r) => r.text())
+        .then((html) => {{
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          document.getElementById('backupsBody').innerHTML = doc.getElementById('backupsBody').innerHTML;
+          document.getElementById('backupsPager').innerHTML = doc.getElementById('backupsPager').innerHTML;
+          history.replaceState(null, '', '/admin/system?backup_page=' + page);
+        }});
+    }}
+  </script>
+</body></html>"""
+
+
+@router.post("/system/password")
+def change_admin_password(
+    request: Request,
+    new_password: str = Form(...),
+    confirm_password: str = Form(...),
+):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    if len(new_password) < 8 or new_password != confirm_password:
+        return RedirectResponse(
+            url="/admin/system?toast=" + quote("Пароли не совпадают или короче 8 символов — не сохранено"),
+            status_code=303,
+        )
+
+    update_env_values({"ADMIN_PASSWORD": new_password})
+    return RedirectResponse(
+        url="/admin/system?toast=" + quote("Пароль сохранён в .env — нажмите «Перезапустить backend», чтобы применить"),
+        status_code=303,
+    )
+
+
+@router.post("/system/email")
+def update_email_settings(
+    request: Request,
+    store_notification_email: str = Form(""),
+    smtp_host: str = Form(""),
+    smtp_port: str = Form(""),
+    smtp_username: str = Form(""),
+    smtp_password: str = Form(""),
+    smtp_from: str = Form(""),
+):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    values = {
+        "STORE_NOTIFICATION_EMAIL": store_notification_email.strip(),
+        "SMTP_HOST": smtp_host.strip(),
+        "SMTP_PORT": smtp_port.strip(),
+        "SMTP_USERNAME": smtp_username.strip(),
+        "SMTP_FROM": smtp_from.strip(),
+    }
+    if smtp_password:
+        values["SMTP_PASSWORD"] = smtp_password
+    update_env_values(values)
+    return RedirectResponse(
+        url="/admin/system?toast=" + quote("Настройки email сохранены в .env — нажмите «Перезапустить backend», чтобы применить"),
+        status_code=303,
+    )
+
+
+@router.post("/system/email/test")
+def send_test_email_route(request: Request, test_recipient: str = Form(...)):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    ok = send_test_email(test_recipient)
+    message = f"Тестовое письмо отправлено на {test_recipient}" if ok else "Не удалось отправить — проверьте SMTP_* в .env и логи"
+    return RedirectResponse(url="/admin/system?toast=" + quote(message), status_code=303)
+
+
+@router.post("/system/sync")
+def trigger_sync(request: Request):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    with _sync_lock:
+        already_running = _sync_status["running"]
+    if not already_running:
+        threading.Thread(target=_run_sync_subprocess, daemon=True).start()
+        message = "Синхронизация запущена"
+    else:
+        message = "Синхронизация уже выполняется"
+    return RedirectResponse(url="/admin/system?toast=" + quote(message), status_code=303)
+
+
+@router.post("/system/restart")
+def restart_backend(request: Request, background_tasks: BackgroundTasks):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    background_tasks.add_task(_delayed_exit)
+    return HTMLResponse(f"""\
+<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — перезапуск</title>
+<style>{_PAGE_STYLE}</style></head><body>
+  <div class="login-wrap" style="display:flex;align-items:center;justify-content:center;min-height:100vh;">
+    <div class="login-box" style="background:#fff;border-radius:12px;padding:32px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.08);">
+      <h2>Backend перезапускается…</h2>
+      <p>Страница обновится автоматически через несколько секунд.</p>
+    </div>
+  </div>
+  <script>setTimeout(() => location.href = '/admin/system', 5000);</script>
+</body></html>""")
+
+
+@router.post("/system/backups/create")
+def create_backup_now(request: Request):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    if not DB_PATH.exists():
+        return RedirectResponse(url="/admin/system?toast=" + quote("catalog.db не найден"), status_code=303)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    dest = _BACKEND_DIR / f"catalog.db.bak.{timestamp}_manual"
+    shutil.copy2(DB_PATH, dest)
+    return RedirectResponse(url="/admin/system?toast=" + quote(f"Бэкап создан: {dest.name}"), status_code=303)
+
+
+@router.get("/system/backups/{name}/download")
+def download_backup(name: str, request: Request):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    if not _BACKUP_NAME_RE.match(name):
+        raise HTTPException(status_code=404)
+    path = _BACKEND_DIR / name
+    if not path.is_file():
+        raise HTTPException(status_code=404)
+    return FileResponse(path, filename=name, media_type="application/octet-stream")
+
+
+@router.post("/system/backups/{name}/delete")
+def delete_backup(name: str, request: Request):
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+
+    if not _BACKUP_NAME_RE.match(name):
+        raise HTTPException(status_code=404)
+    path = _BACKEND_DIR / name
+    path.unlink(missing_ok=True)
+    return RedirectResponse(url="/admin/system?toast=" + quote(f"Архив {name} удалён"), status_code=303)

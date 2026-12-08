@@ -9,10 +9,43 @@ this is a representative slice, not the full site.
 """
 
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# Absolute path, not relative to cwd — the admin panel's settings editor
+# (app/admin.py) needs to find/rewrite this same file regardless of whether
+# uvicorn was launched from backend/ (local dev) or a systemd WorkingDirectory
+# (prod, see knowledge/.../Прод-деплой).
+ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+
+load_dotenv(ENV_PATH)
+
+
+def update_env_values(values: dict[str, str]) -> None:
+    """Rewrites backend/.env in place, updating/adding the given KEY=VALUE
+    pairs while leaving every other line (including comments) untouched.
+    Used by the admin settings panel (ADMIN_PASSWORD, SMTP_*,
+    STORE_NOTIFICATION_EMAIL) — changes here take effect only after the
+    backend process restarts (config.py reads .env once, at import time),
+    which the admin panel's Restart button handles as a separate, explicit
+    step, not implicitly.
+    """
+    lines = ENV_PATH.read_text().splitlines() if ENV_PATH.exists() else []
+    remaining = dict(values)
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key = stripped.split("=", 1)[0].strip()
+        if key in remaining:
+            lines[i] = f"{key}={remaining.pop(key)}"
+    for key, value in remaining.items():
+        lines.append(f"{key}={value}")
+
+    tmp_path = ENV_PATH.with_name(ENV_PATH.name + ".tmp")
+    tmp_path.write_text("\n".join(lines) + "\n")
+    tmp_path.replace(ENV_PATH)
 
 # No fallback — must be set in .env.
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
