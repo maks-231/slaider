@@ -75,6 +75,10 @@ _PAGE_STYLE = """
     text-decoration:none;display:inline-block;font-size:14px;}
   .btn:hover{background:#1d4ed8;}
   input[type=password]{padding:8px;width:240px;}
+  .pw-wrap{position:relative;}
+  .pw-wrap input{padding-right:40px !important;box-sizing:border-box;}
+  .pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;
+    cursor:pointer;color:#2563EB;font-size:12px;padding:4px 6px;}
   .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
   a{color:#2563EB;}
   #toast{position:fixed;top:20px;right:20px;max-width:360px;background:#16a34a;color:#fff;padding:12px 18px;
@@ -96,6 +100,30 @@ _TOAST_SCRIPT = """
 
 def _toast_html(message: str) -> str:
     return f'<div id="toast">{message}</div>{_TOAST_SCRIPT}'
+
+
+_PW_TOGGLE_SCRIPT = """
+<script>
+  function togglePw(btn) {
+    const input = btn.previousElementSibling;
+    if (input.type === 'password') {
+      input.type = 'text';
+      btn.textContent = 'Скрыть';
+    } else {
+      input.type = 'password';
+      btn.textContent = 'Показать';
+    }
+  }
+</script>
+"""
+
+
+def _pw_field(name: str, **attrs) -> str:
+    attr_html = "".join(f' {k}="{v}"' for k, v in attrs.items())
+    return (
+        f'<div class="pw-wrap"><input type="password" name="{name}"{attr_html}>'
+        f'<button type="button" class="pw-toggle" onclick="togglePw(this)">Показать</button></div>'
+    )
 
 
 def _admin_nav(active: str) -> str:
@@ -156,11 +184,12 @@ def login_page(error: bool = False):
       <h2>Вход в админку заказов</h2>
       {error_html}
       <form method="post" action="/admin/login">
-        <input type="password" name="password" placeholder="Пароль" autofocus>
+        {_pw_field("password", placeholder="Пароль", autofocus="")}
         <button type="submit">Войти</button>
       </form>
     </div>
   </div>
+  {_PW_TOGGLE_SCRIPT}
 </body></html>"""
 
 
@@ -999,8 +1028,7 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
           <td>{_format_size(p.stat().st_size)}</td>
           <td style="display:flex;gap:8px;">
             <a class="btn" href="/admin/system/backups/{quote(p.name)}/download">Скачать</a>
-            <form method="post" action="/admin/system/backups/{quote(p.name)}/delete"
-                  onsubmit="return confirm('Удалить архив {escape(p.name)}? Это необратимо.');">
+            <form onsubmit="return deleteBackup(event, '{quote(p.name)}', '{escape(p.name)}');">
               <button type="submit" style="background:#c0392b;">Удалить</button>
             </form>
           </td>
@@ -1037,8 +1065,8 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
     <h3>Пароль админки</h3>
     <form method="post" action="/admin/system/password" style="max-width:420px;">
       <div class="row">
-        <label>Новый пароль<input type="password" name="new_password" minlength="8" required></label>
-        <label>Повторите пароль<input type="password" name="confirm_password" minlength="8" required></label>
+        <label>Новый пароль{_pw_field("new_password", minlength="8", required="")}</label>
+        <label>Повторите пароль{_pw_field("confirm_password", minlength="8", required="")}</label>
       </div>
       <div class="hint">Применится после перезапуска backend'а (кнопка ниже).</div>
       <button type="submit" class="btn">Сохранить пароль</button>
@@ -1059,7 +1087,7 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
         <input type="text" name="smtp_username" value="{escape(SMTP_USERNAME or "")}">
       </label>
       <label>SMTP пароль (app password) — оставьте пустым, чтобы не менять
-        <input type="password" name="smtp_password" placeholder="••••••••">
+        {_pw_field("smtp_password", placeholder="••••••••")}
       </label>
       <label>Отправитель (From) — по умолчанию совпадает с SMTP-логином
         <input type="text" name="smtp_from" value="{escape(SMTP_FROM or "")}">
@@ -1078,10 +1106,10 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
 
   <div class="card">
     <h3>Синхронизация каталога с CS-Cart</h3>
-    <p>{sync_state_html}</p>
-    {sync_output_html}
-    <form method="post" action="/admin/system/sync" style="margin-top:12px;">
-      <button type="submit" class="btn" {"disabled" if sync["running"] else ""}>Запустить синхронизацию</button>
+    <p id="syncState">{sync_state_html}</p>
+    <div id="syncOutput">{sync_output_html}</div>
+    <form id="syncForm" method="post" action="/admin/system/sync" style="margin-top:12px;" onsubmit="return submitSync(event)">
+      <button type="submit" id="syncButton" class="btn" {"disabled" if sync["running"] else ""}>Запустить синхронизацию</button>
     </form>
     <div class="hint" style="margin-top:8px;">Запускает run_sync.sh (бэкапит catalog.db, затем тянет свежие категории/товары/цены из CS-Cart). Может занять несколько минут.</div>
   </div>
@@ -1107,17 +1135,60 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
     {backup_pager_html}
   </div>
   <script>
+    function submitSync(event) {{
+      event.preventDefault();
+      fetch('/admin/system/sync', {{method: 'POST'}}).then(() => pollSync());
+      return false;
+    }}
+
+    function pollSync() {{
+      fetch('/admin/system')
+        .then((r) => r.text())
+        .then((html) => {{
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          document.getElementById('syncState').innerHTML = doc.getElementById('syncState').innerHTML;
+          document.getElementById('syncOutput').innerHTML = doc.getElementById('syncOutput').innerHTML;
+          const running = doc.getElementById('syncButton').disabled;
+          document.getElementById('syncButton').disabled = running;
+          if (running) {{
+            setTimeout(pollSync, 2000);
+          }}
+        }});
+    }}
+
+    if (document.getElementById('syncButton').disabled) {{
+      pollSync();
+    }}
+
+    let currentBackupPage = {backup_page};
+    let backupsRequestToken = 0;
+
     function loadBackupsPage(page) {{
+      const token = ++backupsRequestToken;
       fetch('/admin/system?backup_page=' + page)
         .then((r) => r.text())
         .then((html) => {{
+          if (token !== backupsRequestToken) {{
+            return; // a newer request started after this one — discard stale result
+          }}
           const doc = new DOMParser().parseFromString(html, 'text/html');
           document.getElementById('backupsBody').innerHTML = doc.getElementById('backupsBody').innerHTML;
           document.getElementById('backupsPager').innerHTML = doc.getElementById('backupsPager').innerHTML;
           history.replaceState(null, '', '/admin/system?backup_page=' + page);
+          currentBackupPage = page;
         }});
     }}
+
+    function deleteBackup(event, encodedName, displayName) {{
+      event.preventDefault();
+      if (confirm('Удалить архив ' + displayName + '? Это необратимо.')) {{
+        fetch('/admin/system/backups/' + encodedName + '/delete', {{method: 'POST'}})
+          .then(() => loadBackupsPage(currentBackupPage));
+      }}
+      return false;
+    }}
   </script>
+  {_PW_TOGGLE_SCRIPT}
 </body></html>"""
 
 

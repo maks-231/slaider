@@ -9,9 +9,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -20,11 +25,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -50,6 +59,8 @@ fun RegisterScreen(
     val conflictField by viewModel.conflictField.collectAsState()
     val passwordMismatch by viewModel.passwordMismatch.collectAsState()
     val canSubmit by viewModel.canSubmit.collectAsState()
+    var passwordVisible by remember { mutableStateOf(false) }
+    var confirmPasswordVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.registerSucceeded.collect { onRegistered() }
@@ -99,8 +110,20 @@ fun RegisterScreen(
                 onValueChange = viewModel::onPasswordChange,
                 label = { Text(loc(ru = "Пароль", ro = "Parolă")) },
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (passwordVisible) {
+                                loc(ru = "Скрыть пароль", ro = "Ascunde parola")
+                            } else {
+                                loc(ru = "Показать пароль", ro = "Arată parola")
+                            },
+                        )
+                    }
+                },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
             )
             OutlinedTextField(
@@ -109,8 +132,20 @@ fun RegisterScreen(
                 label = { Text(loc(ru = "Подтверждение пароля", ro = "Confirmarea parolei")) },
                 singleLine = true,
                 isError = passwordMismatch,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = {
+                    IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                        Icon(
+                            imageVector = if (confirmPasswordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (confirmPasswordVisible) {
+                                loc(ru = "Скрыть пароль", ro = "Ascunde parola")
+                            } else {
+                                loc(ru = "Показать пароль", ro = "Arată parola")
+                            },
+                        )
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (passwordMismatch) {
