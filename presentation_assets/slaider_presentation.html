@@ -1,3 +1,8 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slaider.md — обзор приложения</title>
 <style>
   :root {
@@ -422,7 +427,45 @@
     color: var(--text-faint);
     font-size: 13px;
   }
+
+  .download-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+    font-size: 14.5px;
+    padding: 11px 18px;
+    border-radius: 10px;
+    text-decoration: none;
+    box-shadow: var(--shadow);
+  }
+  .download-cta:hover { filter: brightness(1.06); }
+  .download-cta .meta { font-weight: 500; opacity: 0.85; font-size: 12.5px; }
+  .hero .download-row { margin-top: 20px; }
+
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: flex; flex-direction: column; gap: 14px; }
+  .steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; }
+  .steps li::before {
+    counter-increment: step;
+    content: counter(step);
+    flex: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 1px;
+  }
+  .steps li .body-text { color: var(--text-muted); }
+  .steps li .body-text b { color: var(--text); }
 </style>
+</head>
+<body>
 
 <div class="shell">
   <div class="hero">
@@ -435,6 +478,11 @@
       <span class="status-chip">Каталог: <b>13 категорий · 2595 товаров</b></span>
       <span class="status-chip">Язык каталога: <b>RU / RO</b></span>
       <span class="status-chip">Этап разработки: <b>Phase 3c+</b></span>
+    </div>
+    <div class="download-row">
+      <a class="download-cta" href="https://drive.google.com/file/d/1bJj2MT_SbYmVSx8aS-O2ZKllGj-Ju15y/view?usp=drive_link" target="_blank" rel="noopener">
+        ⭳ Скачать APK <span class="meta">prod · ~18,4 МБ</span>
+      </a>
     </div>
   </div>
 
@@ -451,8 +499,10 @@
       <li><a href="#checkout">Оформление заказа</a></li>
       <li><a href="#lifecycle">Письма и статусы</a></li>
       <li><a href="#admin">Админ-панели</a></li>
+      <li><a href="#system">Система</a></li>
       <li><a href="#language">Румынский язык</a></li>
       <li><a href="#deploy">Прод-деплой</a></li>
+      <li><a href="#download">Установка APK</a></li>
       <li><a href="#run">Как запустить</a></li>
       <li><a href="#status">Статус и планы</a></li>
     </ol>
@@ -666,12 +716,12 @@
     <section class="block" id="admin">
       <p class="block-kicker">10 · Для магазина</p>
       <h2 class="block-title">Админ-панели</h2>
-      <p class="block-lede">Веб-страницы на самом backend (<span class="inline-code">/admin/*</span>), без установки чего-либо — открываются в обычном браузере на компьютере менеджера, доступ по одному общему паролю.</p>
+      <p class="block-lede">Веб-страницы на самом backend (<span class="inline-code">/admin/*</span>), без установки чего-либо — открываются в обычном браузере на компьютере менеджера, доступ по одному общему паролю. Теперь вся админка — на русском и румынском: переключатель <span class="inline-code">RU</span>/<span class="inline-code">RO</span> в правом верхнем углу каждой страницы, независимо от языка каталога в самом приложении.</p>
 
       <div class="grid-admin">
         <div class="admin-card">
           <h3>Заказы — <span class="inline-code">/admin/orders</span></h3>
-          <p class="admin-sub">Все 16 тестовых заказов на скриншоте ниже — поиск по клиенту/телефону/товару, сортировка по любой колонке (включая сумму), смена статуса прямо из таблицы.</p>
+          <p class="admin-sub">Поиск по клиенту/телефону/товару, сортировка по любой колонке (включая сумму), смена статуса прямо из таблицы — сейчас в базе 20 тестовых заказов.</p>
           <figure class="shot wide">
             <img src="06_admin_orders.png" alt="Таблица заказов в админке" />
             <figcaption>Список заказов со сменой статуса</figcaption>
@@ -685,12 +735,36 @@
             <figcaption>Список пользователей с активностью</figcaption>
           </figure>
         </div>
+        <div class="admin-card">
+          <h3>Журнал статусов — <span class="inline-code">/admin/logs</span></h3>
+          <p class="admin-sub">Кто и когда менял статус заказа — старое и новое значение, ссылка на сам заказ. Полезно, когда менеджеров несколько и нужно понимать, кто именно отметил заказ доставленным.</p>
+        </div>
       </div>
-      <p class="note">Пароль админки задаётся в <span class="inline-code">backend/.env</span> → <span class="inline-code">ADMIN_PASSWORD</span> — не захардкожен и не показан здесь намеренно.</p>
+      <p class="note">Пароль админки задаётся в <span class="inline-code">backend/.env</span> → <span class="inline-code">ADMIN_PASSWORD</span> — не захардкожен и не показан здесь намеренно. Переключатель <span class="inline-code">RU</span>/<span class="inline-code">RO</span> в админке — отдельная настройка сессии, никак не связанная с языком каталога в приложении.</p>
+    </section>
+
+    <section class="block" id="system">
+      <p class="block-kicker">11 · Обслуживание backend</p>
+      <h2 class="block-title">Система — рутинные операции без доступа к серверу</h2>
+      <p class="block-lede">Отдельная страница <span class="inline-code">/admin/system</span>, за тем же паролем админки: то, что раньше требовало SSH и ручных команд на сервере, теперь делается кнопками в браузере.</p>
+
+      <ul class="feature-list">
+        <li><span class="mark">●</span><span class="body-text"><b>Пароль администратора</b> — меняется прямо тут, применяется после перезапуска backend (поле явно это уточняет).</span></li>
+        <li><span class="mark">●</span><span class="body-text"><b>Email-настройки</b> — адрес магазина для уведомлений, SMTP host/port/логин/пароль, адрес отправителя, кнопка «отправить тестовое письмо» на уже применённых настройках.</span></li>
+        <li><span class="mark">●</span><span class="body-text"><b>Синхронизация каталога с CS-Cart</b> — одна кнопка вместо ручного запуска <span class="inline-code">python -m app.sync.run</span> на сервере; перед синхронизацией автоматически делает бэкап базы.</span></li>
+        <li><span class="mark">●</span><span class="body-text"><b>Перезапуск backend</b> — кнопкой. На проде поднимается обратно сам (systemd); при локальном запуске без systemd процесс просто остановится, и его придётся стартовать вручную.</span></li>
+        <li><span class="mark">●</span><span class="body-text"><b>Бэкапы базы</b> (<span class="inline-code">catalog.db.bak.*</span>) — создание, скачивание, удаление; список с датой и размером каждого файла.</span></li>
+      </ul>
+
+      <figure class="shot wide">
+        <img src="09_admin_system.png" alt="Страница «Система» в админке на румынском языке" />
+        <figcaption>Sistem · пароль, email, синхронизация, бэкапы — на румынском</figcaption>
+      </figure>
+      <p class="note">Скриншот — на румынском намеренно: это та же страница «Система», что и везде, просто с переключателем <span class="inline-code">RU</span>/<span class="inline-code">RO</span> в положении RO — наглядно показывает, что бэкенд-админка тоже двуязычная, не только само приложение.</p>
     </section>
 
     <section class="block" id="language">
-      <p class="block-kicker">11 · Локализация</p>
+      <p class="block-kicker">12 · Локализация</p>
       <h2 class="block-title">Каталог и весь интерфейс — на русском и румынском</h2>
       <p class="block-lede">Переключатель языка лежит на вкладке «Аккаунт» и виден даже без входа — это настройка устройства, а не аккаунта. Переведено два независимых слоя: сам каталог (названия, описания, подкатегории — из реальной базы CS-Cart, где у магазина есть оба языка) и весь статический текст интерфейса (кнопки, заголовки, ошибки, экран условий использования).</p>
       <div class="grid-admin">
@@ -715,7 +789,7 @@
     </section>
 
     <section class="block" id="deploy">
-      <p class="block-kicker">12 · Прод-деплой</p>
+      <p class="block-kicker">13 · Прод-деплой</p>
       <h2 class="block-title">Backend теперь живёт не только на компьютере разработчика</h2>
       <p class="block-lede">Backend развёрнут на существующем сервере клиента, на том же хосте, где крутится сам сайт slaider.md (VestaCP, systemd-сервис, автоперезапуск при падении).</p>
       <ul class="feature-list">
@@ -725,8 +799,26 @@
       </ul>
     </section>
 
+    <section class="block" id="download">
+      <p class="block-kicker">14 · Для установки на телефон</p>
+      <h2 class="block-title">Скачать и установить APK</h2>
+      <p class="block-lede">Это prod-сборка — ходит в боевой backend на <span class="inline-code">slaider.md</span>, не в локальный dev-сервер. Файл не из Play Store (публикация туда не планируется), поэтому Android предупредит об установке из внешнего источника — это ожидаемо, а не ошибка.</p>
+
+      <a class="download-cta" href="https://drive.google.com/file/d/1bJj2MT_SbYmVSx8aS-O2ZKllGj-Ju15y/view?usp=drive_link" target="_blank" rel="noopener" style="margin-bottom: 28px;">
+        ⭳ Скачать APK <span class="meta">prod · ~18,4 МБ</span>
+      </a>
+
+      <ol class="steps">
+        <li><span class="body-text">Откройте эту ссылку <b>с самого телефона</b> (не с компьютера) — проще всего переслать себе страницу в Telegram/почту и открыть там.</span></li>
+        <li><span class="body-text">Скачайте файл — браузер покажет предупреждение «Файл может быть опасен» или похожее, это стандартная реакция на <span class="inline-code">.apk</span> не из магазина. Нажмите «Скачать» / «ОК».</span></li>
+        <li><span class="body-text">При открытии файла Android попросит разрешить установку из этого источника (<b>«Установка неизвестных приложений»</b>) — включите переключатель для браузера/файлового менеджера и вернитесь к установке.</span></li>
+        <li><span class="body-text">Подтвердите установку. Приложение появится как обычное — название <b>Slaider</b>, пакет <span class="inline-code">md.slaider.app</span>.</span></li>
+      </ol>
+      <p class="note">Это debug-сборка (не подписана ключом для Google Play) — для установки на свой телефон вручную это не имеет значения, работает как обычное приложение. Нужен Android 8.0 (API 26) или новее.</p>
+    </section>
+
     <section class="block" id="run">
-      <p class="block-kicker">13 · Практика</p>
+      <p class="block-kicker">15 · Практика</p>
       <h2 class="block-title">Как это запущено сейчас</h2>
       <p class="block-lede">Для разработки backend можно поднять локально в сети Wi-Fi; для реального использования приложение уже ходит на прод-сервер клиента.</p>
 
@@ -748,7 +840,7 @@ https://slaider.md/admin/users</pre>
     </section>
 
     <section class="block" id="status">
-      <p class="block-kicker">14 · Итог</p>
+      <p class="block-kicker">16 · Итог</p>
       <h2 class="block-title">Что уже готово, что дальше</h2>
       <div class="table-wrap">
         <table class="data">
@@ -763,6 +855,7 @@ https://slaider.md/admin/users</pre>
             <tr><td class="k">Email-уведомления и админ-панели</td><td><span class="status-badge live">● готово</span></td></tr>
             <tr><td class="k">Прод-деплой на сервере клиента (slaider.md)</td><td><span class="status-badge live">● готово</span></td></tr>
             <tr><td class="k">Румынский язык (каталог + весь интерфейс)</td><td><span class="status-badge live">● готово</span></td></tr>
+            <tr><td class="k">Автотесты backend и Android (208 тестов)</td><td><span class="status-badge live">● готово</span></td></tr>
             <tr><td class="k">Push-уведомления (FCM)</td><td><span class="status-badge later">◐ только заготовка</span></td></tr>
             <tr><td class="k">Рассрочка, онлайн-оплата, сравнение товаров</td><td><span class="status-badge later">○ Phase 4 / не запланировано</span></td></tr>
           </tbody>
@@ -776,3 +869,5 @@ https://slaider.md/admin/users</pre>
 
   </main>
 </div>
+</body>
+</html>

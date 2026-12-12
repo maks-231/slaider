@@ -50,6 +50,28 @@ _STATUSES = ["PENDING", "DELIVERED", "CANCELLED"]
 _PAGE_SIZES = [10, 20, 50, 100]
 _DEFAULT_PAGE_SIZE = 20
 
+# Column-header RU -> RO translations, shared across orders/users/logs tables
+# (keyed by the RU label text itself, not by column key, since several tables
+# repeat the same header word).
+_RU_TO_RO = {
+    "№": "Nr.",
+    "Дата": "Data",
+    "Клиент": "Client",
+    "Товары": "Produse",
+    "Доставка": "Livrare",
+    "Оплата": "Plată",
+    "Сумма": "Sumă",
+    "Статус": "Status",
+    "Дата регистрации": "Data înregistrării",
+    "Имя": "Nume",
+    "Телефон": "Telefon",
+    "Заказов": "Comenzi",
+    "Действие": "Acțiune",
+    "Когда": "Când",
+    "Заказ №": "Comanda №",
+}
+
+
 # column key -> (header label, sortable Order column, search param name)
 _COLUMNS = [
     ("id", "№", Order.id, "q_id"),
@@ -102,42 +124,80 @@ def _toast_html(message: str) -> str:
     return f'<div id="toast">{message}</div>{_TOAST_SCRIPT}'
 
 
-_PW_TOGGLE_SCRIPT = """
+# UI-chrome-only translation (labels/buttons/headers) — order/business data
+# (delivery_label, payment_label, product titles snapshotted at order time)
+# intentionally always stays RU regardless of this toggle, see
+# knowledge/.../Локализация RU-RO.md for why that's a fixed decision, not an
+# oversight here.
+_ADMIN_LANG_COOKIE = "admin_lang"
+
+
+def get_admin_lang(request: Request) -> str:
+    lang = request.cookies.get(_ADMIN_LANG_COOKIE, "ru")
+    return lang if lang in ("ru", "ro") else "ru"
+
+
+def t(lang: str, ru: str, ro: str) -> str:
+    return ro if lang == "ro" else ru
+
+
+def _lang_switcher(request: Request, lang: str) -> str:
+    next_path = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+
+    def _link(target: str, label: str) -> str:
+        weight = "font-weight:700;" if target == lang else ""
+        return f'<a href="/admin/set-lang?lang={target}&next={quote(next_path, safe="")}" style="margin-left:8px;{weight}">{label}</a>'
+
+    return f'<span style="margin-left:16px;">{_link("ru", "RU")}{_link("ro", "RO")}</span>'
+
+
+@router.get("/set-lang")
+def set_lang(lang: str, next: str = "/admin/orders"):
+    response = RedirectResponse(url=next, status_code=303)
+    response.set_cookie(_ADMIN_LANG_COOKIE, lang if lang in ("ru", "ro") else "ru", max_age=365 * 24 * 3600, samesite="lax")
+    return response
+
+
+def _pw_toggle_script(lang: str) -> str:
+    show = t(lang, "Показать", "Arată")
+    hide = t(lang, "Скрыть", "Ascunde")
+    return f"""
 <script>
-  function togglePw(btn) {
+  function togglePw(btn) {{
     const input = btn.previousElementSibling;
-    if (input.type === 'password') {
+    if (input.type === 'password') {{
       input.type = 'text';
-      btn.textContent = 'Скрыть';
-    } else {
+      btn.textContent = '{hide}';
+    }} else {{
       input.type = 'password';
-      btn.textContent = 'Показать';
-    }
-  }
+      btn.textContent = '{show}';
+    }}
+  }}
 </script>
 """
 
 
-def _pw_field(name: str, **attrs) -> str:
+def _pw_field(name: str, lang: str = "ru", **attrs) -> str:
     attr_html = "".join(f' {k}="{v}"' for k, v in attrs.items())
+    show = t(lang, "Показать", "Arată")
     return (
         f'<div class="pw-wrap"><input type="password" name="{name}"{attr_html}>'
-        f'<button type="button" class="pw-toggle" onclick="togglePw(this)">Показать</button></div>'
+        f'<button type="button" class="pw-toggle" onclick="togglePw(this)">{show}</button></div>'
     )
 
 
-def _admin_nav(active: str) -> str:
+def _admin_nav(active: str, request: Request, lang: str) -> str:
     links = [
-        ("orders", "/admin/orders", "Заказы"),
-        ("users", "/admin/users", "Пользователи"),
-        ("logs", "/admin/logs", "Логи"),
-        ("system", "/admin/system", "Система"),
+        ("orders", "/admin/orders", t(lang, "Заказы", "Comenzi")),
+        ("users", "/admin/users", t(lang, "Пользователи", "Utilizatori")),
+        ("logs", "/admin/logs", t(lang, "Логи", "Jurnal")),
+        ("system", "/admin/system", t(lang, "Система", "Sistem")),
     ]
     items = "".join(
         f'<a href="{href}" style="margin-right:16px;{"font-weight:700;" if key == active else ""}">{label}</a>'
         for key, href, label in links
     )
-    return f'<div style="margin-bottom:4px;">{items}</div>'
+    return f'<div style="margin-bottom:4px;display:flex;align-items:center;">{items}{_lang_switcher(request, lang)}</div>'
 
 
 def _build_query(params: dict, **overrides) -> str:
@@ -169,27 +229,28 @@ def _require_admin(request: Request):
 
 
 @router.get("/login", response_class=HTMLResponse)
-def login_page(error: bool = False):
-    error_html = '<p style="color:#c0392b;">Неверный пароль.</p>' if error else ""
+def login_page(request: Request, error: bool = False, lang: str = Depends(get_admin_lang)):
+    error_html = f'<p style="color:#c0392b;">{t(lang, "Неверный пароль.", "Parolă incorectă.")}</p>' if error else ""
     return f"""\
 <!doctype html><html><head><meta charset="utf-8"><title>Slaider admin</title>
 <style>{_PAGE_STYLE}
-  .login-wrap{{display:flex;align-items:center;justify-content:center;min-height:100vh;}}
+  .login-wrap{{display:flex;align-items:center;justify-content:center;min-height:100vh;flex-direction:column;}}
   .login-box{{background:#fff;border-radius:12px;padding:32px;width:280px;box-shadow:0 4px 16px rgba(0,0,0,.08);text-align:center;}}
   .login-box input[type=password]{{width:100%;box-sizing:border-box;margin-bottom:12px;}}
   .login-box button{{width:100%;padding:10px;}}
 </style></head><body>
   <div class="login-wrap">
     <div class="login-box">
-      <h2>Вход в админку заказов</h2>
+      <h2>{t(lang, "Вход в админку заказов", "Autentificare în panoul de comenzi")}</h2>
       {error_html}
       <form method="post" action="/admin/login">
-        {_pw_field("password", placeholder="Пароль", autofocus="")}
-        <button type="submit">Войти</button>
+        {_pw_field("password", lang=lang, placeholder=t(lang, "Пароль", "Parolă"), autofocus="")}
+        <button type="submit">{t(lang, "Войти", "Autentificare")}</button>
       </form>
     </div>
+    {_lang_switcher(request, lang)}
   </div>
-  {_PW_TOGGLE_SCRIPT}
+  {_pw_toggle_script(lang)}
 </body></html>"""
 
 
@@ -236,6 +297,7 @@ def orders_page(
     page: int = 1,
     page_size: int = _DEFAULT_PAGE_SIZE,
     db: Session = Depends(get_db),
+    lang: str = Depends(get_admin_lang),
 ):
     redirect = _require_admin(request)
     if redirect is not None:
@@ -283,6 +345,7 @@ def orders_page(
     }
 
     def _header_cell(key, label):
+        label = t(lang, label, _RU_TO_RO.get(label, label))
         if key is None:
             return f"<th>{label}</th>"
         next_dir = "asc" if (sort == key and dir == "desc") else "desc"
@@ -298,13 +361,13 @@ def orders_page(
     filter_cells = f"""
       <td class="filters"><input form="searchForm" name="q_id" value="{escape(q_id)}"></td>
       <td class="filters"></td>
-      <td class="filters"><input form="searchForm" name="q_client" value="{escape(q_client)}" placeholder="имя/телефон"></td>
-      <td class="filters"><input form="searchForm" name="q_items" value="{escape(q_items)}" placeholder="товар"></td>
+      <td class="filters"><input form="searchForm" name="q_client" value="{escape(q_client)}" placeholder="{t(lang, 'имя/телефон', 'nume/telefon')}"></td>
+      <td class="filters"><input form="searchForm" name="q_items" value="{escape(q_items)}" placeholder="{t(lang, 'товар', 'produs')}"></td>
       <td class="filters"><input form="searchForm" name="q_delivery" value="{escape(q_delivery)}"></td>
       <td class="filters"><input form="searchForm" name="q_payment" value="{escape(q_payment)}"></td>
       <td class="filters"></td>
       <td class="filters">
-        <select form="searchForm" name="q_status"><option value="">Все</option>{status_options}</select>
+        <select form="searchForm" name="q_status"><option value="">{t(lang, 'Все', 'Toate')}</option>{status_options}</select>
       </td>
     """
 
@@ -319,7 +382,7 @@ def orders_page(
         if order.delivery_address:
             delivery_html += f'<br><span style="color:#888;font-size:12px;">{escape(order.delivery_address)}</span>'
         if order.clarify_address_with_operator:
-            delivery_html += '<br><span style="color:#2563EB;font-size:12px;">Уточнить адрес по телефону</span>'
+            delivery_html += f'<br><span style="color:#2563EB;font-size:12px;">{t(lang, "Уточнить адрес по телефону", "Clarificați adresa telefonic")}</span>'
         rows.append(f"""
         <tr>
           <td>№{order.id}</td>
@@ -332,7 +395,7 @@ def orders_page(
           <td>
             <form method="post" action="/admin/orders/{order.id}/status" style="display:flex;gap:6px;">
               <select name="status">{order_options_html}</select>
-              <button type="submit">Сохранить</button>
+              <button type="submit">{t(lang, "Сохранить", "Salvează")}</button>
             </form>
           </td>
         </tr>""")
@@ -342,13 +405,13 @@ def orders_page(
         saved_order = next((o for o in orders if o.id == saved), None)
         if saved_order is not None:
             toast = _toast_html(
-                f"Заказ №{saved_order.id} обновлён<br>"
-                f"Клиент: {escape(saved_order.contact_name)}<br>"
-                f"Статус: {saved_order.status} · Сумма: {saved_order.total_lei} Lei"
+                f'{t(lang, "Заказ", "Comanda")} №{saved_order.id} {t(lang, "обновлён", "actualizată")}<br>'
+                f'{t(lang, "Клиент", "Client")}: {escape(saved_order.contact_name)}<br>'
+                f'{t(lang, "Статус", "Status")}: {saved_order.status} · {t(lang, "Сумма", "Sumă")}: {saved_order.total_lei} Lei'
             )
 
     no_results_html = (
-        '<tr><td colspan="8" style="text-align:center;color:#888;padding:24px;">Ничего не найдено</td></tr>'
+        f'<tr><td colspan="8" style="text-align:center;color:#888;padding:24px;">{t(lang, "Ничего не найдено", "Niciun rezultat")}</td></tr>'
         if not orders else ""
     )
 
@@ -360,34 +423,34 @@ def orders_page(
         return f'<a href="/admin/orders?{qs}" style="padding:4px 10px;">{label}</a>'
 
     page_size_options = "".join(
-        f'<option value="{s}"{" selected" if s == page_size else ""}>{s} на странице</option>'
+        f'<option value="{s}"{" selected" if s == page_size else ""}>{s} {t(lang, "на странице", "pe pagină")}</option>'
         for s in _PAGE_SIZES
     )
     footer_html = f"""
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:14px;color:#555;flex-wrap:wrap;gap:8px;">
-        <div>Показано {shown_from}–{shown_to} из {total_count}</div>
+        <div>{t(lang, "Показано", "Afișat")} {shown_from}–{shown_to} {t(lang, "из", "din")} {total_count}</div>
         <div style="display:flex;align-items:center;gap:4px;">
-          {_page_link(page - 1, "← Пред.")}
-          <span style="padding:0 8px;">Стр. {page} из {total_pages}</span>
-          {_page_link(page + 1, "След. →")}
+          {_page_link(page - 1, t(lang, "← Пред.", "← Înap."))}
+          <span style="padding:0 8px;">{t(lang, "Стр.", "Pag.")} {page} {t(lang, "из", "din")} {total_pages}</span>
+          {_page_link(page + 1, t(lang, "След. →", "Urm. →"))}
         </div>
         <div style="display:flex;align-items:center;gap:12px;">
           <select form="searchForm" name="page_size">{page_size_options}</select>
-          <a class="btn" href="/admin/orders">Сбросить фильтры</a>
+          <a class="btn" href="/admin/orders">{t(lang, "Сбросить фильтры", "Resetează filtrele")}</a>
         </div>
       </div>
     """
 
     return f"""\
-<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — заказы</title>
+<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — {t(lang, "заказы", "comenzi")}</title>
 <style>{_PAGE_STYLE}</style></head><body>
   {toast}
   <div class="top">
     <div>
-      {_admin_nav("orders")}
-      <h2>Заказы (<span id="orderCount">{total_count}</span>)</h2>
+      {_admin_nav("orders", request, lang)}
+      <h2>{t(lang, "Заказы", "Comenzi")} (<span id="orderCount">{total_count}</span>)</h2>
     </div>
-    <a href="/admin/logout">Выйти</a>
+    <a href="/admin/logout">{t(lang, "Выйти", "Ieșire")}</a>
   </div>
   <form id="searchForm" method="get" action="/admin/orders">
     <input type="hidden" name="sort" value="{escape(sort)}">
@@ -494,6 +557,7 @@ def users_page(
     page: int = 1,
     page_size: int = _DEFAULT_PAGE_SIZE,
     db: Session = Depends(get_db),
+    lang: str = Depends(get_admin_lang),
 ):
     redirect = _require_admin(request)
     if redirect is not None:
@@ -545,6 +609,7 @@ def users_page(
     }
 
     def _header_cell(key, label):
+        label = t(lang, label, _RU_TO_RO.get(label, label))
         if key is None:
             return f"<th>{label}</th>"
         next_dir = "asc" if (sort == key and dir == "desc") else "desc"
@@ -556,7 +621,11 @@ def users_page(
 
     status_options = "".join(
         f'<option value="{v}"{" selected" if v == q_status else ""}>{label}</option>'
-        for v, label in (("", "Все"), ("active", "Активен"), ("inactive", "Деактивирован"))
+        for v, label in (
+            ("", t(lang, "Все", "Toate")),
+            ("active", t(lang, "Активен", "Activ")),
+            ("inactive", t(lang, "Деактивирован", "Dezactivat")),
+        )
     )
     filter_cells = f"""
       <td class="filters"></td>
@@ -572,9 +641,9 @@ def users_page(
 
     rows = []
     for user, order_count in rows_raw:
-        status_label = "Активен" if user.is_active else "Деактивирован"
+        status_label = t(lang, "Активен", "Activ") if user.is_active else t(lang, "Деактивирован", "Dezactivat")
         status_color = "#16a34a" if user.is_active else "#c0392b"
-        toggle_label = "Деактивировать" if user.is_active else "Активировать"
+        toggle_label = t(lang, "Деактивировать", "Dezactivează") if user.is_active else t(lang, "Активировать", "Activează")
         rows.append(f"""
         <tr>
           <td>{user.created_at.strftime("%Y-%m-%d %H:%M")}</td>
@@ -595,12 +664,13 @@ def users_page(
         saved_user = next((u for u, _ in rows_raw if u.id == saved), None)
         if saved_user is not None:
             toast = _toast_html(
-                f"Пользователь {escape(saved_user.name)} ({escape(saved_user.email)})<br>"
-                f"Статус: {'Активен' if saved_user.is_active else 'Деактивирован'}"
+                f'{t(lang, "Пользователь", "Utilizator")} {escape(saved_user.name)} ({escape(saved_user.email)})<br>'
+                f'{t(lang, "Статус", "Status")}: '
+                f'{t(lang, "Активен", "Activ") if saved_user.is_active else t(lang, "Деактивирован", "Dezactivat")}'
             )
 
     no_results_html = (
-        '<tr><td colspan="7" style="text-align:center;color:#888;padding:24px;">Ничего не найдено</td></tr>'
+        f'<tr><td colspan="7" style="text-align:center;color:#888;padding:24px;">{t(lang, "Ничего не найдено", "Niciun rezultat")}</td></tr>'
         if not rows_raw else ""
     )
 
@@ -612,34 +682,34 @@ def users_page(
         return f'<a href="/admin/users?{qs}" style="padding:4px 10px;">{label}</a>'
 
     page_size_options = "".join(
-        f'<option value="{s}"{" selected" if s == page_size else ""}>{s} на странице</option>'
+        f'<option value="{s}"{" selected" if s == page_size else ""}>{s} {t(lang, "на странице", "pe pagină")}</option>'
         for s in _PAGE_SIZES
     )
     footer_html = f"""
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:14px;color:#555;flex-wrap:wrap;gap:8px;">
-        <div>Показано {shown_from}–{shown_to} из {total_count}</div>
+        <div>{t(lang, "Показано", "Afișat")} {shown_from}–{shown_to} {t(lang, "из", "din")} {total_count}</div>
         <div style="display:flex;align-items:center;gap:4px;">
-          {_page_link(page - 1, "← Пред.")}
-          <span style="padding:0 8px;">Стр. {page} из {total_pages}</span>
-          {_page_link(page + 1, "След. →")}
+          {_page_link(page - 1, t(lang, "← Пред.", "← Înap."))}
+          <span style="padding:0 8px;">{t(lang, "Стр.", "Pag.")} {page} {t(lang, "из", "din")} {total_pages}</span>
+          {_page_link(page + 1, t(lang, "След. →", "Urm. →"))}
         </div>
         <div style="display:flex;align-items:center;gap:12px;">
           <select form="searchForm" name="page_size">{page_size_options}</select>
-          <a class="btn" href="/admin/users">Сбросить фильтры</a>
+          <a class="btn" href="/admin/users">{t(lang, "Сбросить фильтры", "Resetează filtrele")}</a>
         </div>
       </div>
     """
 
     return f"""\
-<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — пользователи</title>
+<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — {t(lang, "пользователи", "utilizatori")}</title>
 <style>{_PAGE_STYLE}</style></head><body>
   {toast}
   <div class="top">
     <div>
-      {_admin_nav("users")}
-      <h2>Пользователи (<span id="userCount">{total_count}</span>)</h2>
+      {_admin_nav("users", request, lang)}
+      <h2>{t(lang, "Пользователи", "Utilizatori")} (<span id="userCount">{total_count}</span>)</h2>
     </div>
-    <a href="/admin/logout">Выйти</a>
+    <a href="/admin/logout">{t(lang, "Выйти", "Ieșire")}</a>
   </div>
   <form id="searchForm" method="get" action="/admin/users">
     <input type="hidden" name="sort" value="{escape(sort)}">
@@ -729,6 +799,7 @@ def logs_page(
     page: int = 1,
     page_size: int = _DEFAULT_PAGE_SIZE,
     db: Session = Depends(get_db),
+    lang: str = Depends(get_admin_lang),
 ):
     redirect = _require_admin(request)
     if redirect is not None:
@@ -775,6 +846,7 @@ def logs_page(
     }
 
     def _header_cell(key, label):
+        label = t(lang, label, _RU_TO_RO.get(label, label))
         if key is None:
             return f"<th>{label}</th>"
         next_dir = "asc" if (sort == key and dir == "desc") else "desc"
@@ -790,10 +862,10 @@ def logs_page(
     filter_cells = f"""
       <td class="filters"></td>
       <td class="filters"><input form="searchForm" name="q_order_id" value="{escape(q_order_id)}"></td>
-      <td class="filters"><input form="searchForm" name="q_client" value="{escape(q_client)}" placeholder="имя/телефон"></td>
-      <td class="filters"><input form="searchForm" name="q_items" value="{escape(q_items)}" placeholder="товар"></td>
+      <td class="filters"><input form="searchForm" name="q_client" value="{escape(q_client)}" placeholder="{t(lang, 'имя/телефон', 'nume/telefon')}"></td>
+      <td class="filters"><input form="searchForm" name="q_items" value="{escape(q_items)}" placeholder="{t(lang, 'товар', 'produs')}"></td>
       <td class="filters">
-        <select form="searchForm" name="q_status"><option value="">Все</option>{status_options}</select>
+        <select form="searchForm" name="q_status"><option value="">{t(lang, 'Все', 'Toate')}</option>{status_options}</select>
       </td>
       <td class="filters"><input form="searchForm" name="q_delivery" value="{escape(q_delivery)}"></td>
     """
@@ -806,7 +878,7 @@ def logs_page(
         if order.delivery_address:
             delivery_html += f'<br><span style="color:#888;font-size:12px;">{escape(order.delivery_address)}</span>'
         if order.clarify_address_with_operator:
-            delivery_html += '<br><span style="color:#2563EB;font-size:12px;">Уточнить адрес по телефону</span>'
+            delivery_html += f'<br><span style="color:#2563EB;font-size:12px;">{t(lang, "Уточнить адрес по телефону", "Clarificați adresa telefonic")}</span>'
         rows.append(f"""
         <tr>
           <td>{log.created_at.strftime("%Y-%m-%d %H:%M")}</td>
@@ -818,7 +890,7 @@ def logs_page(
         </tr>""")
 
     no_results_html = (
-        '<tr><td colspan="6" style="text-align:center;color:#888;padding:24px;">Ничего не найдено</td></tr>'
+        f'<tr><td colspan="6" style="text-align:center;color:#888;padding:24px;">{t(lang, "Ничего не найдено", "Niciun rezultat")}</td></tr>'
         if not logs else ""
     )
 
@@ -830,33 +902,33 @@ def logs_page(
         return f'<a href="/admin/logs?{qs}" style="padding:4px 10px;">{label}</a>'
 
     page_size_options = "".join(
-        f'<option value="{s}"{" selected" if s == page_size else ""}>{s} на странице</option>'
+        f'<option value="{s}"{" selected" if s == page_size else ""}>{s} {t(lang, "на странице", "pe pagină")}</option>'
         for s in _PAGE_SIZES
     )
     footer_html = f"""
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:14px;color:#555;flex-wrap:wrap;gap:8px;">
-        <div>Показано {shown_from}–{shown_to} из {total_count}</div>
+        <div>{t(lang, "Показано", "Afișat")} {shown_from}–{shown_to} {t(lang, "из", "din")} {total_count}</div>
         <div style="display:flex;align-items:center;gap:4px;">
-          {_page_link(page - 1, "← Пред.")}
-          <span style="padding:0 8px;">Стр. {page} из {total_pages}</span>
-          {_page_link(page + 1, "След. →")}
+          {_page_link(page - 1, t(lang, "← Пред.", "← Înap."))}
+          <span style="padding:0 8px;">{t(lang, "Стр.", "Pag.")} {page} {t(lang, "из", "din")} {total_pages}</span>
+          {_page_link(page + 1, t(lang, "След. →", "Urm. →"))}
         </div>
         <div style="display:flex;align-items:center;gap:12px;">
           <select form="searchForm" name="page_size">{page_size_options}</select>
-          <a class="btn" href="/admin/logs">Сбросить фильтры</a>
+          <a class="btn" href="/admin/logs">{t(lang, "Сбросить фильтры", "Resetează filtrele")}</a>
         </div>
       </div>
     """
 
     return f"""\
-<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — логи</title>
+<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — {t(lang, "логи", "jurnal")}</title>
 <style>{_PAGE_STYLE}</style></head><body>
   <div class="top">
     <div>
-      {_admin_nav("logs")}
-      <h2>Логи заказов (<span id="logCount">{total_count}</span>)</h2>
+      {_admin_nav("logs", request, lang)}
+      <h2>{t(lang, "Логи заказов", "Jurnalul comenzilor")} (<span id="logCount">{total_count}</span>)</h2>
     </div>
-    <a href="/admin/logout">Выйти</a>
+    <a href="/admin/logout">{t(lang, "Выйти", "Ieșire")}</a>
   </div>
   <form id="searchForm" method="get" action="/admin/logs">
     <input type="hidden" name="sort" value="{escape(sort)}">
@@ -954,17 +1026,22 @@ def _list_backups() -> list[Path]:
     return sorted(_BACKEND_DIR.glob("catalog.db.bak.*"), key=lambda p: p.stat().st_mtime, reverse=True)
 
 
-def _format_size(num_bytes: int) -> str:
+def _format_size(num_bytes: int, lang: str = "ru") -> str:
     if num_bytes >= 1024 * 1024:
-        return f"{num_bytes / (1024 * 1024):.1f} МБ"
-    return f"{num_bytes / 1024:.0f} КБ"
+        return f"{num_bytes / (1024 * 1024):.1f} {t(lang, 'МБ', 'MB')}"
+    return f"{num_bytes / 1024:.0f} {t(lang, 'КБ', 'KB')}"
 
 
 _BACKUP_PAGE_SIZE = 10
 
 
 @router.get("/system", response_class=HTMLResponse)
-def system_page(request: Request, toast: str | None = None, backup_page: int = 1):
+def system_page(
+    request: Request,
+    toast: str | None = None,
+    backup_page: int = 1,
+    lang: str = Depends(get_admin_lang),
+):
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
@@ -973,18 +1050,19 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
         sync = dict(_sync_status)
 
     if sync["running"]:
-        sync_state_html = '<span style="color:#2563EB;font-weight:600;">Выполняется…</span>'
+        sync_state_html = f'<span style="color:#2563EB;font-weight:600;">{t(lang, "Выполняется…", "Se execută…")}</span>'
     elif sync["finished_at"] is None:
-        sync_state_html = '<span style="color:#888;">Ещё не запускалась</span>'
+        sync_state_html = f'<span style="color:#888;">{t(lang, "Ещё не запускалась", "Nu a fost încă rulată")}</span>'
     elif sync["returncode"] == 0:
         sync_state_html = (
-            f'<span style="color:#16a34a;font-weight:600;">Успешно</span> '
-            f'· завершена {sync["finished_at"].strftime("%Y-%m-%d %H:%M:%S")}'
+            f'<span style="color:#16a34a;font-weight:600;">{t(lang, "Успешно", "Reușit")}</span> '
+            f'· {t(lang, "завершена", "finalizat")} {sync["finished_at"].strftime("%Y-%m-%d %H:%M:%S")}'
         )
     else:
         sync_state_html = (
-            f'<span style="color:#c0392b;font-weight:600;">Ошибка (код {sync["returncode"]})</span> '
-            f'· завершена {sync["finished_at"].strftime("%Y-%m-%d %H:%M:%S")}'
+            f'<span style="color:#c0392b;font-weight:600;">{t(lang, "Ошибка", "Eroare")} '
+            f'({t(lang, "код", "cod")} {sync["returncode"]})</span> '
+            f'· {t(lang, "завершена", "finalizat")} {sync["finished_at"].strftime("%Y-%m-%d %H:%M:%S")}'
         )
     sync_output_html = (
         f'<pre style="background:#111;color:#ddd;padding:12px;border-radius:8px;overflow:auto;'
@@ -1011,11 +1089,11 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
 
     backup_pager_html = f"""
       <div id="backupsPager" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px;color:#555;">
-        <div>Показано {shown_from}–{shown_to} из {total_backups}</div>
+        <div>{t(lang, "Показано", "Afișat")} {shown_from}–{shown_to} {t(lang, "из", "din")} {total_backups}</div>
         <div>
-          {_backup_page_link(backup_page - 1, "← Пред.")}
-          <span style="padding:0 8px;">Стр. {backup_page} из {total_backup_pages}</span>
-          {_backup_page_link(backup_page + 1, "След. →")}
+          {_backup_page_link(backup_page - 1, t(lang, "← Пред.", "← Înap."))}
+          <span style="padding:0 8px;">{t(lang, "Стр.", "Pag.")} {backup_page} {t(lang, "из", "din")} {total_backup_pages}</span>
+          {_backup_page_link(backup_page + 1, t(lang, "След. →", "Urm. →"))}
         </div>
       </div>
     """
@@ -1025,23 +1103,23 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
         <tr>
           <td>{escape(p.name)}</td>
           <td>{datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")}</td>
-          <td>{_format_size(p.stat().st_size)}</td>
+          <td>{_format_size(p.stat().st_size, lang)}</td>
           <td style="display:flex;gap:8px;">
-            <a class="btn" href="/admin/system/backups/{quote(p.name)}/download">Скачать</a>
+            <a class="btn" href="/admin/system/backups/{quote(p.name)}/download">{t(lang, "Скачать", "Descarcă")}</a>
             <form onsubmit="return deleteBackup(event, '{quote(p.name)}', '{escape(p.name)}');">
-              <button type="submit" style="background:#c0392b;">Удалить</button>
+              <button type="submit" style="background:#c0392b;">{t(lang, "Удалить", "Șterge")}</button>
             </form>
           </td>
         </tr>"""
         for p in backups
     )
     if not backups:
-        backup_rows = '<tr><td colspan="4" style="text-align:center;color:#888;padding:16px;">Архивов пока нет</td></tr>'
+        backup_rows = f'<tr><td colspan="4" style="text-align:center;color:#888;padding:16px;">{t(lang, "Архивов пока нет", "Încă nu există arhive")}</td></tr>'
 
     toast_html = _toast_html(escape(toast)) if toast else ""
 
     return f"""\
-<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — система</title>
+<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — {t(lang, "система", "sistem")}</title>
 <style>{_PAGE_STYLE}
   .card{{background:#fff;border-radius:8px;padding:20px;margin-bottom:20px;}}
   .card h3{{margin-top:0;}}
@@ -1055,81 +1133,81 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
   {toast_html}
   <div class="top">
     <div>
-      {_admin_nav("system")}
-      <h2>Система</h2>
+      {_admin_nav("system", request, lang)}
+      <h2>{t(lang, "Система", "Sistem")}</h2>
     </div>
-    <a href="/admin/logout">Выйти</a>
+    <a href="/admin/logout">{t(lang, "Выйти", "Ieșire")}</a>
   </div>
 
   <div class="card">
-    <h3>Пароль админки</h3>
+    <h3>{t(lang, "Пароль админки", "Parola adminului")}</h3>
     <form method="post" action="/admin/system/password" style="max-width:420px;">
       <div class="row">
-        <label>Новый пароль{_pw_field("new_password", minlength="8", required="")}</label>
-        <label>Повторите пароль{_pw_field("confirm_password", minlength="8", required="")}</label>
+        <label>{t(lang, "Новый пароль", "Parolă nouă")}{_pw_field("new_password", lang=lang, minlength="8", required="")}</label>
+        <label>{t(lang, "Повторите пароль", "Repetați parola")}{_pw_field("confirm_password", lang=lang, minlength="8", required="")}</label>
       </div>
-      <div class="hint">Применится после перезапуска backend'а (кнопка ниже).</div>
-      <button type="submit" class="btn">Сохранить пароль</button>
+      <div class="hint">{t(lang, "Применится после перезапуска backend'а (кнопка ниже).", "Se va aplica după repornirea backend-ului (butonul de mai jos).")}</div>
+      <button type="submit" class="btn">{t(lang, "Сохранить пароль", "Salvează parola")}</button>
     </form>
   </div>
 
   <div class="card">
-    <h3>Email-уведомления</h3>
+    <h3>{t(lang, "Email-уведомления", "Notificări email")}</h3>
     <form method="post" action="/admin/system/email" style="max-width:520px;">
-      <label>Email магазина (куда приходят уведомления о заказах)
+      <label>{t(lang, "Email магазина (куда приходят уведомления о заказах)", "Email-ul magazinului (unde sosesc notificările despre comenzi)")}
         <input type="email" name="store_notification_email" value="{escape(STORE_NOTIFICATION_EMAIL or "")}">
       </label>
       <div class="row">
         <label>SMTP host<input type="text" name="smtp_host" value="{escape(SMTP_HOST or "")}"></label>
         <label>SMTP port<input type="text" name="smtp_port" value="{escape(str(SMTP_PORT) if SMTP_PORT else "")}"></label>
       </div>
-      <label>SMTP логин (email отправителя)
+      <label>{t(lang, "SMTP логин (email отправителя)", "Login SMTP (email-ul expeditorului)")}
         <input type="text" name="smtp_username" value="{escape(SMTP_USERNAME or "")}">
       </label>
-      <label>SMTP пароль (app password) — оставьте пустым, чтобы не менять
-        {_pw_field("smtp_password", placeholder="••••••••")}
+      <label>{t(lang, "SMTP пароль (app password) — оставьте пустым, чтобы не менять", "Parolă SMTP (app password) — lăsați gol pentru a nu modifica")}
+        {_pw_field("smtp_password", lang=lang, placeholder="••••••••")}
       </label>
-      <label>Отправитель (From) — по умолчанию совпадает с SMTP-логином
+      <label>{t(lang, "Отправитель (From) — по умолчанию совпадает с SMTP-логином", "Expeditor (From) — implicit coincide cu login-ul SMTP")}
         <input type="text" name="smtp_from" value="{escape(SMTP_FROM or "")}">
       </label>
-      <div class="hint">Применится после перезапуска backend'а.</div>
-      <button type="submit" class="btn">Сохранить настройки email</button>
+      <div class="hint">{t(lang, "Применится после перезапуска backend'а.", "Se va aplica după repornirea backend-ului.")}</div>
+      <button type="submit" class="btn">{t(lang, "Сохранить настройки email", "Salvează setările email")}</button>
     </form>
     <form method="post" action="/admin/system/email/test" style="margin-top:12px;max-width:520px;display:flex;gap:8px;align-items:flex-end;">
-      <label style="flex:1;margin-bottom:0;">Отправить тестовое письмо на
+      <label style="flex:1;margin-bottom:0;">{t(lang, "Отправить тестовое письмо на", "Trimite un email de test la")}
         <input type="email" name="test_recipient" required placeholder="you@example.com">
       </label>
-      <button type="submit" class="btn">Отправить</button>
+      <button type="submit" class="btn">{t(lang, "Отправить", "Trimite")}</button>
     </form>
-    <div class="hint" style="margin-top:8px;">Тест использует настройки, уже применённые в текущем процессе (не несохранённые/неперезапущенные изменения выше).</div>
+    <div class="hint" style="margin-top:8px;">{t(lang, "Тест использует настройки, уже применённые в текущем процессе (не несохранённые/неперезапущенные изменения выше).", "Testul folosește setările deja aplicate în procesul curent (nu modificările nesalvate/nerepornite de mai sus).")}</div>
   </div>
 
   <div class="card">
-    <h3>Синхронизация каталога с CS-Cart</h3>
+    <h3>{t(lang, "Синхронизация каталога с CS-Cart", "Sincronizarea catalogului cu CS-Cart")}</h3>
     <p id="syncState">{sync_state_html}</p>
     <div id="syncOutput">{sync_output_html}</div>
     <form id="syncForm" method="post" action="/admin/system/sync" style="margin-top:12px;" onsubmit="return submitSync(event)">
-      <button type="submit" id="syncButton" class="btn" {"disabled" if sync["running"] else ""}>Запустить синхронизацию</button>
+      <button type="submit" id="syncButton" class="btn" {"disabled" if sync["running"] else ""}>{t(lang, "Запустить синхронизацию", "Pornește sincronizarea")}</button>
     </form>
-    <div class="hint" style="margin-top:8px;">Запускает run_sync.sh (бэкапит catalog.db, затем тянет свежие категории/товары/цены из CS-Cart). Может занять несколько минут.</div>
+    <div class="hint" style="margin-top:8px;">{t(lang, "Запускает run_sync.sh (бэкапит catalog.db, затем тянет свежие категории/товары/цены из CS-Cart). Может занять несколько минут.", "Rulează run_sync.sh (face backup la catalog.db, apoi preia categorii/produse/prețuri noi din CS-Cart). Poate dura câteva minute.")}</div>
   </div>
 
   <div class="card">
-    <h3>Перезапуск backend</h3>
+    <h3>{t(lang, "Перезапуск backend", "Repornirea backend-ului")}</h3>
     <form method="post" action="/admin/system/restart"
-          onsubmit="return confirm('Перезапустить backend сейчас? Приложение будет недоступно несколько секунд.');">
-      <button type="submit" class="btn" style="background:#c0392b;">Перезапустить backend</button>
+          onsubmit="return confirm('{t(lang, "Перезапустить backend сейчас? Приложение будет недоступно несколько секунд.", "Reporniți backend-ul acum? Aplicația va fi indisponibilă câteva secunde.")}');">
+      <button type="submit" class="btn" style="background:#c0392b;">{t(lang, "Перезапустить backend", "Repornește backend-ul")}</button>
     </form>
-    <div class="hint" style="margin-top:8px;">На проде поднимется сам (systemd). При локальном запуске без systemd процесс просто остановится — придётся запускать uvicorn заново руками.</div>
+    <div class="hint" style="margin-top:8px;">{t(lang, "На проде поднимется сам (systemd). При локальном запуске без systemd процесс просто остановится — придётся запускать uvicorn заново руками.", "Pe producție pornește singur (systemd). La rulare locală fără systemd procesul se va opri pur și simplu — va trebui pornit din nou uvicorn manual.")}</div>
   </div>
 
   <div class="card">
-    <h3>Архивы базы (catalog.db.bak.*)</h3>
+    <h3>{t(lang, "Архивы базы (catalog.db.bak.*)", "Arhive bază de date (catalog.db.bak.*)")}</h3>
     <form method="post" action="/admin/system/backups/create" style="margin-bottom:12px;">
-      <button type="submit" class="btn">Создать бэкап сейчас</button>
+      <button type="submit" class="btn">{t(lang, "Создать бэкап сейчас", "Creează backup acum")}</button>
     </form>
     <table class="backups">
-      <thead><tr><th>Файл</th><th>Дата</th><th>Размер</th><th>Действия</th></tr></thead>
+      <thead><tr><th>{t(lang, "Файл", "Fișier")}</th><th>{t(lang, "Дата", "Data")}</th><th>{t(lang, "Размер", "Mărime")}</th><th>{t(lang, "Действия", "Acțiuni")}</th></tr></thead>
       <tbody id="backupsBody">{backup_rows}</tbody>
     </table>
     {backup_pager_html}
@@ -1181,14 +1259,14 @@ def system_page(request: Request, toast: str | None = None, backup_page: int = 1
 
     function deleteBackup(event, encodedName, displayName) {{
       event.preventDefault();
-      if (confirm('Удалить архив ' + displayName + '? Это необратимо.')) {{
+      if (confirm('{t(lang, "Удалить архив ", "Ștergeți arhiva ")}' + displayName + '{t(lang, "? Это необратимо.", "? Aceasta este ireversibilă.")}')) {{
         fetch('/admin/system/backups/' + encodedName + '/delete', {{method: 'POST'}})
           .then(() => loadBackupsPage(currentBackupPage));
       }}
       return false;
     }}
   </script>
-  {_PW_TOGGLE_SCRIPT}
+  {_pw_toggle_script(lang)}
 </body></html>"""
 
 
@@ -1197,6 +1275,7 @@ def change_admin_password(
     request: Request,
     new_password: str = Form(...),
     confirm_password: str = Form(...),
+    lang: str = Depends(get_admin_lang),
 ):
     redirect = _require_admin(request)
     if redirect is not None:
@@ -1204,13 +1283,21 @@ def change_admin_password(
 
     if len(new_password) < 8 or new_password != confirm_password:
         return RedirectResponse(
-            url="/admin/system?toast=" + quote("Пароли не совпадают или короче 8 символов — не сохранено"),
+            url="/admin/system?toast=" + quote(t(
+                lang,
+                "Пароли не совпадают или короче 8 символов — не сохранено",
+                "Parolele nu coincid sau sunt mai scurte de 8 caractere — nu s-a salvat",
+            )),
             status_code=303,
         )
 
     update_env_values({"ADMIN_PASSWORD": new_password})
     return RedirectResponse(
-        url="/admin/system?toast=" + quote("Пароль сохранён в .env — нажмите «Перезапустить backend», чтобы применить"),
+        url="/admin/system?toast=" + quote(t(
+            lang,
+            "Пароль сохранён в .env — нажмите «Перезапустить backend», чтобы применить",
+            "Parola a fost salvată în .env — apăsați «Repornește backend-ul» pentru a aplica",
+        )),
         status_code=303,
     )
 
@@ -1224,6 +1311,7 @@ def update_email_settings(
     smtp_username: str = Form(""),
     smtp_password: str = Form(""),
     smtp_from: str = Form(""),
+    lang: str = Depends(get_admin_lang),
 ):
     redirect = _require_admin(request)
     if redirect is not None:
@@ -1240,24 +1328,32 @@ def update_email_settings(
         values["SMTP_PASSWORD"] = smtp_password
     update_env_values(values)
     return RedirectResponse(
-        url="/admin/system?toast=" + quote("Настройки email сохранены в .env — нажмите «Перезапустить backend», чтобы применить"),
+        url="/admin/system?toast=" + quote(t(
+            lang,
+            "Настройки email сохранены в .env — нажмите «Перезапустить backend», чтобы применить",
+            "Setările email au fost salvate în .env — apăsați «Repornește backend-ul» pentru a aplica",
+        )),
         status_code=303,
     )
 
 
 @router.post("/system/email/test")
-def send_test_email_route(request: Request, test_recipient: str = Form(...)):
+def send_test_email_route(request: Request, test_recipient: str = Form(...), lang: str = Depends(get_admin_lang)):
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
 
     ok = send_test_email(test_recipient)
-    message = f"Тестовое письмо отправлено на {test_recipient}" if ok else "Не удалось отправить — проверьте SMTP_* в .env и логи"
+    message = (
+        t(lang, "Тестовое письмо отправлено на", "Email de test trimis la") + f" {test_recipient}"
+        if ok
+        else t(lang, "Не удалось отправить — проверьте SMTP_* в .env и логи", "Trimiterea a eșuat — verificați SMTP_* în .env și jurnalele")
+    )
     return RedirectResponse(url="/admin/system?toast=" + quote(message), status_code=303)
 
 
 @router.post("/system/sync")
-def trigger_sync(request: Request):
+def trigger_sync(request: Request, lang: str = Depends(get_admin_lang)):
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
@@ -1266,26 +1362,26 @@ def trigger_sync(request: Request):
         already_running = _sync_status["running"]
     if not already_running:
         threading.Thread(target=_run_sync_subprocess, daemon=True).start()
-        message = "Синхронизация запущена"
+        message = t(lang, "Синхронизация запущена", "Sincronizare pornită")
     else:
-        message = "Синхронизация уже выполняется"
+        message = t(lang, "Синхронизация уже выполняется", "Sincronizarea este deja în curs")
     return RedirectResponse(url="/admin/system?toast=" + quote(message), status_code=303)
 
 
 @router.post("/system/restart")
-def restart_backend(request: Request, background_tasks: BackgroundTasks):
+def restart_backend(request: Request, background_tasks: BackgroundTasks, lang: str = Depends(get_admin_lang)):
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
 
     background_tasks.add_task(_delayed_exit)
     return HTMLResponse(f"""\
-<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — перезапуск</title>
+<!doctype html><html><head><meta charset="utf-8"><title>Slaider admin — {t(lang, "перезапуск", "repornire")}</title>
 <style>{_PAGE_STYLE}</style></head><body>
   <div class="login-wrap" style="display:flex;align-items:center;justify-content:center;min-height:100vh;">
     <div class="login-box" style="background:#fff;border-radius:12px;padding:32px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.08);">
-      <h2>Backend перезапускается…</h2>
-      <p>Страница обновится автоматически через несколько секунд.</p>
+      <h2>{t(lang, "Backend перезапускается…", "Backend-ul se repornește…")}</h2>
+      <p>{t(lang, "Страница обновится автоматически через несколько секунд.", "Pagina se va reîncărca automat în câteva secunde.")}</p>
     </div>
   </div>
   <script>setTimeout(() => location.href = '/admin/system', 5000);</script>
@@ -1293,18 +1389,22 @@ def restart_backend(request: Request, background_tasks: BackgroundTasks):
 
 
 @router.post("/system/backups/create")
-def create_backup_now(request: Request):
+def create_backup_now(request: Request, lang: str = Depends(get_admin_lang)):
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
 
     if not DB_PATH.exists():
-        return RedirectResponse(url="/admin/system?toast=" + quote("catalog.db не найден"), status_code=303)
+        return RedirectResponse(
+            url="/admin/system?toast=" + quote(t(lang, "catalog.db не найден", "catalog.db nu a fost găsit")),
+            status_code=303,
+        )
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     dest = _BACKEND_DIR / f"catalog.db.bak.{timestamp}_manual"
     shutil.copy2(DB_PATH, dest)
-    return RedirectResponse(url="/admin/system?toast=" + quote(f"Бэкап создан: {dest.name}"), status_code=303)
+    message = t(lang, "Бэкап создан", "Backup creat") + f": {dest.name}"
+    return RedirectResponse(url="/admin/system?toast=" + quote(message), status_code=303)
 
 
 @router.get("/system/backups/{name}/download")
@@ -1322,7 +1422,7 @@ def download_backup(name: str, request: Request):
 
 
 @router.post("/system/backups/{name}/delete")
-def delete_backup(name: str, request: Request):
+def delete_backup(name: str, request: Request, lang: str = Depends(get_admin_lang)):
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
@@ -1331,4 +1431,5 @@ def delete_backup(name: str, request: Request):
         raise HTTPException(status_code=404)
     path = _BACKEND_DIR / name
     path.unlink(missing_ok=True)
-    return RedirectResponse(url="/admin/system?toast=" + quote(f"Архив {name} удалён"), status_code=303)
+    message = t(lang, "Архив", "Arhiva") + f" {name} " + t(lang, "удалён", "a fost ștearsă")
+    return RedirectResponse(url="/admin/system?toast=" + quote(message), status_code=303)
