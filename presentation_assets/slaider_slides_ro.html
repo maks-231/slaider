@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Slaider.md presentation (ro)</title>
+<style>
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; }
+body {
+  background:#f5f7fb; color:#171b26;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.5;
+}
+.slide {
+  width:1280px; height:720px;
+  overflow:hidden;
+  position:relative;
+  padding:52px 72px;
+  page-break-after:always;
+  display:flex; flex-direction:column;
+  background:#f5f7fb;
+}
+.slide:last-child { page-break-after:avoid; }
+.kicker {
+  font-family:ui-monospace,"SF Mono","Cascadia Code",Consolas,Menlo,monospace;
+  font-size:13px; letter-spacing:.07em; text-transform:uppercase;
+  color:#2457d6; background:#e8edfd; display:inline-flex; width:fit-content;
+  padding:5px 13px; border-radius:100px; margin-bottom:22px;
+}
+h1.title { font-size:44px; line-height:1.1; letter-spacing:-0.02em; margin:0 0 18px; font-weight:700; }
+h2.title { font-size:34px; line-height:1.15; letter-spacing:-0.01em; margin:0 0 16px; font-weight:700; }
+.lede { font-size:19px; color:#5b6475; max-width:900px; margin:0 0 28px; }
+.lede.narrow { max-width:560px; }
+.status-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+.chip {
+  display:inline-flex; align-items:center; gap:7px; font-size:15px;
+  padding:9px 16px; border-radius:10px; border:1px solid #e1e5ee;
+  background:#fff; font-weight:500;
+}
+.chip.good { color:#1a8f5a; border-color:#bfe8d4; background:#e3f6ec; }
+.chip b { font-weight:700; }
+.body-row { display:flex; gap:48px; align-items:flex-start; flex:1; min-height:0; }
+.body-row.reverse { flex-direction:row-reverse; }
+.col-text { flex:1 1 0; min-width:0; }
+.col-shot { flex:0 0 480px; }
+.shot {
+  border:1px solid #e1e5ee; background:#fff; border-radius:16px; padding:10px;
+  box-shadow:0 1px 2px rgba(23,27,38,.04),0 8px 24px -12px rgba(23,27,38,.12);
+}
+.shot img { width:100%; display:block; border-radius:10px; }
+.shot.tall img { max-height:470px; object-fit:cover; object-position:top; }
+.shot figcaption { font-size:13px; color:#8891a0; padding:10px 4px 2px; text-align:center; }
+ul.feature-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:16px; }
+ul.feature-list li { display:flex; gap:13px; align-items:flex-start; font-size:17px; }
+ul.feature-list li .mark {
+  flex:none; width:24px; height:24px; border-radius:7px; background:#e8edfd; color:#2457d6;
+  display:flex; align-items:center; justify-content:center; font-size:13px; margin-top:2px; font-weight:600;
+}
+ul.feature-list li .bt b { color:#171b26; } ul.feature-list li .bt { color:#5b6475; }
+.pill-row { display:flex; flex-wrap:wrap; gap:9px; margin:0 0 26px; }
+.pill { font-size:14px; font-family:ui-monospace,monospace; padding:6px 13px; border-radius:100px; background:#fff; border:1px solid #e1e5ee; color:#5b6475; }
+table.data { width:100%; border-collapse:collapse; font-size:14px; line-height:1.3; }
+table.data th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:#8891a0; font-weight:600; padding:0 14px 8px; border-bottom:1px solid #e1e5ee; }
+table.data td { padding:7px 14px; border-bottom:1px solid #e1e5ee; color:#5b6475; vertical-align:top; }
+table.data td b, table.data td.k { color:#171b26; font-weight:600; }
+.table-wrap { border:1px solid #e1e5ee; border-radius:14px; overflow:hidden; background:#fff; }
+.note { font-size:15px; color:#5b6475; background:#fff; border:1px solid #e1e5ee; border-left:4px solid #2457d6; padding:14px 18px; border-radius:0 10px 10px 0; margin-top:20px; }
+.status-badge { display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; padding:4px 11px; border-radius:100px; }
+.status-badge.live { background:#e3f6ec; color:#1a8f5a; }
+.status-badge.later { background:#fbf0dc; color:#b5790a; }
+.two-shots { display:flex; gap:28px; }
+.two-shots .shot { flex:1; display:flex; flex-direction:column; height:420px; min-height:0; }
+.two-shots .shot img { flex:1; min-height:0; object-fit:cover; object-position:top; }
+.steps { list-style:none; margin:0; padding:0; counter-reset:step; display:flex; flex-direction:column; gap:18px; max-width:760px; }
+.steps li { display:flex; gap:16px; align-items:flex-start; font-size:18px; }
+.steps li::before {
+  counter-increment:step; content:counter(step); flex:none; width:28px; height:28px; border-radius:50%;
+  background:#e8edfd; color:#2457d6; font-family:ui-monospace,monospace; font-size:14px; font-weight:700;
+  display:flex; align-items:center; justify-content:center; margin-top:1px;
+}
+.steps li .bt { color:#5b6475; } .steps li .bt b { color:#171b26; }
+.inline-code { font-family:ui-monospace,monospace; font-size:.92em; background:#e8edfd; color:#2457d6; padding:1px 7px; border-radius:5px; }
+.closing { align-items:center; justify-content:center; text-align:center; }
+.closing h1 { font-size:52px; margin-bottom:16px; }
+.closing p { font-size:18px; color:#5b6475; max-width:640px; }
+.footer-note { position:absolute; bottom:28px; left:72px; right:72px; font-size:13px; color:#8891a0; }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <div style="padding-top:40px;">
+    <span class="kicker">PREZENTARE GENERALĂ · DECEMBRIE 2026</span>
+    <h1 class="title">Slaider.md — aplicație mobilă pentru un magazin de electronice</h1>
+    <p class="lede">Aplicație Android în Kotlin/Jetpack Compose, cu propriul backend FastAPI, care sincronizează catalogul direct din baza de date CS-Cart.</p>
+    <div class="status-row"><span class="chip good">Producție: <b>slaider.md/app/</b></span><span class="chip ">Catalog: <b>13 categorii · 2595 produse</b></span><span class="chip ">Limbi: <b>RU / RO</b></span><span class="chip "><b>208</b> teste automate</span></div>
+  </div>
+  <div class="footer-note">Slaider.md · prezentare internă a proiectului</div>
+</section>
+
+<section class="slide">
+  <p class="kicker">01 · Prezentare generală</p>
+  <h2 class="title">Din ce este alcătuit sistemul</h2>
+  <p class="lede">Aplicația nu accesează CS-Cart direct — între ele există un backend propriu, care păstrează o copie a catalogului și toată logica de conturi și comenzi.</p>
+  <div style="display:flex;gap:0;margin:8px 0 32px;"><div style="background:#fff;border:1px solid #e1e5ee;border-radius:12px;padding:18px 20px;flex:1;"><div style="font-weight:600;font-size:17px;margin-bottom:5px;">Aplicație Android</div><div style="font-size:14px;color:#5b6475;">Kotlin + Compose, cache offline</div></div><div style="display:flex;align-items:center;justify-content:center;padding:0 14px;color:#8891a0;font-family:monospace;font-size:22px;">⇄</div><div style="background:#fff;border:1px solid #e1e5ee;border-radius:12px;padding:18px 20px;flex:1;"><div style="font-weight:600;font-size:17px;margin-bottom:5px;">Backend (FastAPI)</div><div style="font-size:14px;color:#5b6475;">Conturi, coș, comenzi, email proprii</div></div><div style="display:flex;align-items:center;justify-content:center;padding:0 14px;color:#8891a0;font-family:monospace;font-size:22px;">⇄</div><div style="background:#fff;border:1px solid #e1e5ee;border-radius:12px;padding:18px 20px;flex:1;"><div style="font-weight:600;font-size:17px;margin-bottom:5px;">CS-Cart MySQL</div><div style="font-size:14px;color:#5b6475;">Baza reală slaider.md, doar citire</div></div></div>
+  <ul class="feature-list"><li><span class="mark">✓</span><span class="bt"><b>Catalogul este real.</b> La fiecare rulare de sincronizare, backend-ul citește produsele, prețurile și fotografiile direct din baza de date a magazinului.</span></li><li><span class="mark">✓</span><span class="bt"><b>Conturile, coșul și comenzile</b> — un sistem separat în backend: autentificare JWT proprie, bază de date proprie pentru comenzi, notificări email.</span></li><li><span class="mark">✓</span><span class="bt"><b>Plata doar la primire</b> — cu numerar sau card la curier/casă. Plata online nu există și nu este planificată.</span></li></ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">02 · Catalog</p>
+  <h2 class="title">Ecranul principal — catalogul</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">13 categorii acoperă întreaga gamă a site-ului — de la telefoane și componente, până la supraveghere video și tehnică de birou.</p>
+      <ul class="feature-list"><li><span class="mark">1</span><span class="bt">Căutare de produse după denumire chiar pe ecranul catalogului.</span></li><li><span class="mark">2</span><span class="bt">Categoria duce la lista de produse; numărul de produse este vizibil imediat.</span></li><li><span class="mark">3</span><span class="bt">Datele provin din cache-ul Room — catalogul poate fi răsfoit și fără conexiune.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="01_catalog.png" alt="Ecranul principal al catalogului">
+        <figcaption>Ecranul principal · 13 categorii</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">03 · Lista de produse</p>
+  <h2 class="title">Filtre, subcategorii și sortare</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">În interiorul categoriilor largi (de exemplu, „Componente” — 1141 produse), lista poate fi restrânsă în mai multe straturi.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt"><b>Subcategorie</b> — etichete precum „Plăci video” / „Monitoare”, dacă există mai multe tipuri de produse.</span></li><li><span class="mark">●</span><span class="bt"><b>Brand</b> — un rând separat de etichete, determinat după denumirea produsului.</span></li><li><span class="mark">●</span><span class="bt"><b>Preț și volum/capacitate</b> — glisoare de interval.</span></li><li><span class="mark">●</span><span class="bt"><b>Sortare</b> după preț.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="02_productlist.png" alt="Lista de produse cu filtre">
+        <figcaption>„Telefoane și tablete” · 28 produse</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">04 · Produs</p>
+  <h2 class="title">Pagina produsului</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">Fotografia, prețul și disponibilitatea sunt reale, preluate de pe site-ul magazinului. Dacă lipsește prețul sau fotografia, aplicația afișează sincer „Preț la cerere” sau o imagine generică.</p>
+      <ul class="feature-list"><li><span class="mark">♡</span><span class="bt"><b>Inimioara</b> — adaugă la „Produse favorite”, vizibilă chiar și fără autentificare.</span></li><li><span class="mark">+</span><span class="bt"><b>Alegerea cantității</b> și „Adaugă în coș” — funcționează fără cont.</span></li><li><span class="mark">↔</span><span class="bt"><b>Produse similare</b> — listă sub descriere.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="03_product.png" alt="Pagina produsului">
+        <figcaption>Pagina produsului, cu produse similare</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">05 · Coș</p>
+  <h2 class="title">Coșul — funcționează și fără cont</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">Pentru un vizitator, coșul este o stocare locală pe telefon; după autentificare, se sincronizează cu backend-ul.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Vizitatorul adaugă produse — acestea rămân pe telefon (Room), fără a fi nevoie de rețea.</span></li><li><span class="mark">●</span><span class="bt">La autentificare, coșul local se unește cu cel de pe server, fără duplicare.</span></li><li><span class="mark">●</span><span class="bt">După deconectare, coșul de pe telefon se golește din nou.</span></li><li><span class="mark">●</span><span class="bt">Un indicator cu numărul de produse — pe pictograma „Coș” din navigarea de jos.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="04b_cart_filled.png" alt="Coș cu un produs">
+        <figcaption>Coș cu un produs · indicator „1”</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">06 · Cont</p>
+  <h2 class="title">Contul personal</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">Conturi proprii ale aplicației (nu autentificări CS-Cart) — email + parolă, token JWT valabil 30 de zile.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Înregistrare și autentificare, profilul se editează direct pe ecranul contului.</span></li><li><span class="mark">●</span><span class="bt"><b>Produse favorite</b> — legate de cont, nu de telefon.</span></li><li><span class="mark">●</span><span class="bt"><b>Istoricul comenzilor</b> — listă și detalii pentru fiecare comandă.</span></li><li><span class="mark">●</span><span class="bt">„Șterge contul” — dezactivare, revocă imediat token-ul curent.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="05_account.png" alt="Ecranul contului">
+        <figcaption>Fila „Cont” fără autentificare</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">07 · Comenzi anterioare</p>
+  <h2 class="title">Istoricul comenzilor</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">Lista tuturor comenzilor contului — o cerere directă către backend, vizibilă de pe orice dispozitiv după autentificare.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Fiecare card: numărul comenzii, data, conținutul, suma și statusul.</span></li><li><span class="mark">●</span><span class="bt"><b>Statusul este schimbat doar de magazin</b>, din panoul de administrare — clientul doar îl vede.</span></li><li><span class="mark">●</span><span class="bt">„Detalii” — livrare, plată, adresă, lista completă a produselor.</span></li><li><span class="mark">●</span><span class="bt">Produsul din comandă este „înghețat” la momentul cumpărării.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="05b_orderhistory.png" alt="Istoricul comenzilor">
+        <figcaption>Două comenzi · statusuri diferite</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">08 · Finalizarea comenzii</p>
+  <h2 class="title">Finalizarea comenzii necesită autentificare</h2>
+  <p class="lede">Doar un utilizator autentificat poate plasa o comandă — singura acțiune blocată ferm de ecranul de autentificare.</p>
+  <div class="pill-row"><span class="pill">Ridicare din magazin</span><span class="pill">Livrare în Bălți/Chișinău</span><span class="pill">Curier SlaideR</span><span class="pill">Nova Poshta</span><span class="pill">Numerar la primire</span><span class="pill">Card la primire</span></div>
+  <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Pentru livrare — un câmp opțional pentru adresă, plus o bifă „Voi preciza adresa telefonic operatorului”.</span></li><li><span class="mark">●</span><span class="bt">Numele și telefonul se preiau automat din profil.</span></li><li><span class="mark">●</span><span class="bt">Suma este calculată întotdeauna de backend, pe baza prețurilor curente — clientul nu o poate modifica.</span></li></ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">09 · După plasarea comenzii</p>
+  <h2 class="title">Cine și când primește un email</h2>
+  
+  <div class="table-wrap">
+    <table class="data"><thead><tr><th>Eveniment</th><th>Destinatar</th><th>Conținut</th></tr></thead><tbody><tr><td class="k">Comandă creată</td><td>Magazin</td><td>Conținutul comenzii, contacte, adresă, fotografii</td></tr><tr><td class="k">Comandă creată</td><td>Client</td><td>„Comanda a fost înregistrată”, același conținut</td></tr><tr><td class="k">Status schimbat</td><td>Client</td><td>Noul status (de ex. „Livrată”) + conținutul comenzii</td></tr><tr><td class="k">Înregistrare</td><td>Utilizator nou</td><td>Email de bun venit</td></tr></tbody></table>
+  </div>
+  <p class="note">Trimiterea email-ului nu blochează și nu afectează niciodată cererea: dacă SMTP nu e configurat sau email-ul nu pleacă, comanda tot se creează cu succes.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">10 · Pentru magazin</p>
+  <h2 class="title">Panouri de administrare</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">Pagini web direct pe backend (/admin/*), se deschid într-un browser obișnuit, acces printr-o parolă comună. Întregul panou este în rusă și română, cu un comutator RU/RO în colțul din dreapta sus.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt"><b>/admin/orders</b> — căutare după client/telefon/produs, sortare, schimbarea statusului direct din tabel.</span></li><li><span class="mark">●</span><span class="bt"><b>/admin/users</b> — căutare/sortare, numărul de comenzi per client, dezactivare cu revocare instantanee.</span></li><li><span class="mark">●</span><span class="bt"><b>/admin/logs</b> — jurnal: cine și când a schimbat statusul unei comenzi.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot tall">
+        <img src="orders-ro.png" alt="Panoul de comenzi">
+        <figcaption>/admin/orders · comutatorul RU/RO</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">11 · Întreținerea backend-ului</p>
+  <h2 class="title">Sistem — întreținere fără SSH</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">O pagină separată /admin/system, sub aceeași parolă: ceea ce înainte necesita comenzi manuale pe server, acum se face din butoane în browser.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt"><b>Parola de administrator</b> — se schimbă direct de aici.</span></li><li><span class="mark">●</span><span class="bt"><b>Setări email</b> — SMTP, adresa magazinului, email de test.</span></li><li><span class="mark">●</span><span class="bt"><b>Sincronizarea catalogului</b> — un singur buton, cu backup automat înainte de rulare.</span></li><li><span class="mark">●</span><span class="bt"><b>Repornirea backend-ului</b> — cu un buton; în producție repornește automat.</span></li><li><span class="mark">●</span><span class="bt"><b>Backup-uri ale bazei de date</b> — creare, descărcare, ștergere.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot tall">
+        <img src="system-ro.png" alt="Pagina Sistem, în română">
+        <figcaption>Sistem · în română — arată că panoul este bilingv</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">12 · Localizare</p>
+  <h2 class="title">Catalogul și întreaga interfață — în rusă și română</h2>
+  <p class="lede">Comutatorul de limbă se află în fila „Cont”, vizibil chiar și fără autentificare. Este tradus atât catalogul (din baza reală CS-Cart), cât și tot textul static al interfeței.</p>
+  <div class="two-shots">
+    <figure class="shot"><img src="08b_language_toggle.png" alt=""><figcaption>Cont · comutatorul de limbă</figcaption></figure>
+    <figure class="shot"><img src="08c_ro_catalog.png" alt=""><figcaption>Componente · 1141 produse</figcaption></figure>
+  </div>
+  <p class="note">Traducerea catalogului depinde de ce este completat efectiv în CS-Cart — o parte din produse (~56% din descrieri) nu sunt încă traduse chiar în baza magazinului, aceasta nu este o eroare a aplicației.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">13 · Implementare în producție</p>
+  <h2 class="title">Backend-ul rulează pe serverul clientului</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">Pe aceeași gazdă pe care rulează site-ul slaider.md (VestaCP, serviciu systemd, repornire automată în caz de cădere).</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Disponibil la <span class="inline-code">https://slaider.md/app/</span> — o cale pe domeniul existent, nu un subdomeniu separat.</span></li><li><span class="mark">●</span><span class="bt">Doar HTTPS — atât API-ul, cât și panoul de administrare necesită o conexiune criptată.</span></li><li><span class="mark">●</span><span class="bt">Două variante ale aplicației — dev (backend local prin Wi-Fi) și prod (slaider.md live) — se instalează simultan.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="06_admin_orders.png" alt="Panoul de administrare">
+        <figcaption>Panoul de comenzi</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">14 · Instalare</p>
+  <h2 class="title">Instalarea APK-ului pe telefon</h2>
+  <p class="lede">Versiunea prod se conectează la backend-ul live de pe slaider.md. Fișierul nu provine din Play Store (publicarea acolo nu este planificată), deci Android va avertiza despre instalarea dintr-o sursă externă — este normal.</p>
+  <ol class="steps"><li><span class="bt">Deschideți fișierul APK direct pe telefon.</span></li><li><span class="bt">Confirmați descărcarea — Android va afișa avertismentul standard pentru .apk din afara magazinului.</span></li><li><span class="bt">Permiteți <b>„Instalarea aplicațiilor necunoscute”</b> pentru sursa fișierului.</span></li><li><span class="bt">Confirmați instalarea — aplicația va apărea ca <b>Slaider</b> (md.slaider.app).</span></li></ol>
+  <p class="note">Necesită Android 8.0 (API 26) sau mai nou. Dimensiune — aproximativ 18–19 MB.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">15 · Concluzie</p>
+  <h2 class="title">Ce este deja gata, ce urmează</h2>
+  <div class="table-wrap">
+    <table class="data"><tbody><tr><td class="k">Catalog din baza reală a magazinului</td><td><span class="status-badge live">● finalizat</span></td></tr><tr><td class="k">Conturi, profil, produse favorite</td><td><span class="status-badge live">● finalizat</span></td></tr><tr><td class="k">Coș local + sincronizare cu contul</td><td><span class="status-badge live">● finalizat</span></td></tr><tr><td class="k">Comandă reală + istoricul comenzilor</td><td><span class="status-badge live">● finalizat</span></td></tr><tr><td class="k">Notificări email și panouri de administrare</td><td><span class="status-badge live">● finalizat</span></td></tr><tr><td class="k">Implementare în producție pe serverul clientului</td><td><span class="status-badge live">● finalizat</span></td></tr><tr><td class="k">Limba română (catalog + interfață)</td><td><span class="status-badge live">● finalizat</span></td></tr><tr><td class="k">Teste automate backend și Android (208 teste)</td><td><span class="status-badge live">● finalizat</span></td></tr><tr><td class="k">Notificări push (FCM)</td><td><span class="status-badge later">◐ doar schiță</span></td></tr><tr><td class="k">Rate, plată online, comparare produse</td><td><span class="status-badge later">◐ Faza 4 / neplanificat</span></td></tr></tbody></table>
+  </div>
+</section>
+
+<section class="slide closing">
+  <h1>Mulțumim</h1>
+  <p>Întrebările și pașii următori le discutăm împreună.</p>
+  <div class="footer-note" style="text-align:center;">Slaider.md · prezentare internă a proiectului · realizată pe baza backend-ului și aplicației funcționale, testate pe un dispozitiv fizic</div>
+</section>
+</body>
+</html>

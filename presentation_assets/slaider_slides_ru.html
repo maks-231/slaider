@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Slaider.md presentation (ru)</title>
+<style>
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; }
+body {
+  background:#f5f7fb; color:#171b26;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.5;
+}
+.slide {
+  width:1280px; height:720px;
+  overflow:hidden;
+  position:relative;
+  padding:52px 72px;
+  page-break-after:always;
+  display:flex; flex-direction:column;
+  background:#f5f7fb;
+}
+.slide:last-child { page-break-after:avoid; }
+.kicker {
+  font-family:ui-monospace,"SF Mono","Cascadia Code",Consolas,Menlo,monospace;
+  font-size:13px; letter-spacing:.07em; text-transform:uppercase;
+  color:#2457d6; background:#e8edfd; display:inline-flex; width:fit-content;
+  padding:5px 13px; border-radius:100px; margin-bottom:22px;
+}
+h1.title { font-size:44px; line-height:1.1; letter-spacing:-0.02em; margin:0 0 18px; font-weight:700; }
+h2.title { font-size:34px; line-height:1.15; letter-spacing:-0.01em; margin:0 0 16px; font-weight:700; }
+.lede { font-size:19px; color:#5b6475; max-width:900px; margin:0 0 28px; }
+.lede.narrow { max-width:560px; }
+.status-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+.chip {
+  display:inline-flex; align-items:center; gap:7px; font-size:15px;
+  padding:9px 16px; border-radius:10px; border:1px solid #e1e5ee;
+  background:#fff; font-weight:500;
+}
+.chip.good { color:#1a8f5a; border-color:#bfe8d4; background:#e3f6ec; }
+.chip b { font-weight:700; }
+.body-row { display:flex; gap:48px; align-items:flex-start; flex:1; min-height:0; }
+.body-row.reverse { flex-direction:row-reverse; }
+.col-text { flex:1 1 0; min-width:0; }
+.col-shot { flex:0 0 480px; }
+.shot {
+  border:1px solid #e1e5ee; background:#fff; border-radius:16px; padding:10px;
+  box-shadow:0 1px 2px rgba(23,27,38,.04),0 8px 24px -12px rgba(23,27,38,.12);
+}
+.shot img { width:100%; display:block; border-radius:10px; }
+.shot.tall img { max-height:470px; object-fit:cover; object-position:top; }
+.shot figcaption { font-size:13px; color:#8891a0; padding:10px 4px 2px; text-align:center; }
+ul.feature-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:16px; }
+ul.feature-list li { display:flex; gap:13px; align-items:flex-start; font-size:17px; }
+ul.feature-list li .mark {
+  flex:none; width:24px; height:24px; border-radius:7px; background:#e8edfd; color:#2457d6;
+  display:flex; align-items:center; justify-content:center; font-size:13px; margin-top:2px; font-weight:600;
+}
+ul.feature-list li .bt b { color:#171b26; } ul.feature-list li .bt { color:#5b6475; }
+.pill-row { display:flex; flex-wrap:wrap; gap:9px; margin:0 0 26px; }
+.pill { font-size:14px; font-family:ui-monospace,monospace; padding:6px 13px; border-radius:100px; background:#fff; border:1px solid #e1e5ee; color:#5b6475; }
+table.data { width:100%; border-collapse:collapse; font-size:14px; line-height:1.3; }
+table.data th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:#8891a0; font-weight:600; padding:0 14px 8px; border-bottom:1px solid #e1e5ee; }
+table.data td { padding:7px 14px; border-bottom:1px solid #e1e5ee; color:#5b6475; vertical-align:top; }
+table.data td b, table.data td.k { color:#171b26; font-weight:600; }
+.table-wrap { border:1px solid #e1e5ee; border-radius:14px; overflow:hidden; background:#fff; }
+.note { font-size:15px; color:#5b6475; background:#fff; border:1px solid #e1e5ee; border-left:4px solid #2457d6; padding:14px 18px; border-radius:0 10px 10px 0; margin-top:20px; }
+.status-badge { display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; padding:4px 11px; border-radius:100px; }
+.status-badge.live { background:#e3f6ec; color:#1a8f5a; }
+.status-badge.later { background:#fbf0dc; color:#b5790a; }
+.two-shots { display:flex; gap:28px; }
+.two-shots .shot { flex:1; display:flex; flex-direction:column; height:420px; min-height:0; }
+.two-shots .shot img { flex:1; min-height:0; object-fit:cover; object-position:top; }
+.steps { list-style:none; margin:0; padding:0; counter-reset:step; display:flex; flex-direction:column; gap:18px; max-width:760px; }
+.steps li { display:flex; gap:16px; align-items:flex-start; font-size:18px; }
+.steps li::before {
+  counter-increment:step; content:counter(step); flex:none; width:28px; height:28px; border-radius:50%;
+  background:#e8edfd; color:#2457d6; font-family:ui-monospace,monospace; font-size:14px; font-weight:700;
+  display:flex; align-items:center; justify-content:center; margin-top:1px;
+}
+.steps li .bt { color:#5b6475; } .steps li .bt b { color:#171b26; }
+.inline-code { font-family:ui-monospace,monospace; font-size:.92em; background:#e8edfd; color:#2457d6; padding:1px 7px; border-radius:5px; }
+.closing { align-items:center; justify-content:center; text-align:center; }
+.closing h1 { font-size:52px; margin-bottom:16px; }
+.closing p { font-size:18px; color:#5b6475; max-width:640px; }
+.footer-note { position:absolute; bottom:28px; left:72px; right:72px; font-size:13px; color:#8891a0; }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <div style="padding-top:40px;">
+    <span class="kicker">ОБЗОР ПРОЕКТА · ДЕКАБРЬ 2026</span>
+    <h1 class="title">Slaider.md — мобильное приложение для магазина электроники</h1>
+    <p class="lede">Android-приложение на Kotlin/Jetpack Compose с собственным backend на FastAPI, который синхронизирует каталог напрямую из базы CS-Cart.</p>
+    <div class="status-row"><span class="chip good">Прод: <b>slaider.md/app/</b></span><span class="chip ">Каталог: <b>13 категорий · 2595 товаров</b></span><span class="chip ">Языки: <b>RU / RO</b></span><span class="chip "><b>208</b> автотестов</span></div>
+  </div>
+  <div class="footer-note">Slaider.md · внутренний обзор проекта</div>
+</section>
+
+<section class="slide">
+  <p class="kicker">01 · Обзор</p>
+  <h2 class="title">Из чего состоит система</h2>
+  <p class="lede">Приложение не обращается к CS-Cart напрямую — между ними стоит собственный backend, который хранит копию каталога и всю логику аккаунтов и заказов.</p>
+  <div style="display:flex;gap:0;margin:8px 0 32px;"><div style="background:#fff;border:1px solid #e1e5ee;border-radius:12px;padding:18px 20px;flex:1;"><div style="font-weight:600;font-size:17px;margin-bottom:5px;">Android-приложение</div><div style="font-size:14px;color:#5b6475;">Kotlin + Compose, офлайн-кэш</div></div><div style="display:flex;align-items:center;justify-content:center;padding:0 14px;color:#8891a0;font-family:monospace;font-size:22px;">⇄</div><div style="background:#fff;border:1px solid #e1e5ee;border-radius:12px;padding:18px 20px;flex:1;"><div style="font-weight:600;font-size:17px;margin-bottom:5px;">Backend (FastAPI)</div><div style="font-size:14px;color:#5b6475;">Свои аккаунты, корзина, заказы, email</div></div><div style="display:flex;align-items:center;justify-content:center;padding:0 14px;color:#8891a0;font-family:monospace;font-size:22px;">⇄</div><div style="background:#fff;border:1px solid #e1e5ee;border-radius:12px;padding:18px 20px;flex:1;"><div style="font-weight:600;font-size:17px;margin-bottom:5px;">CS-Cart MySQL</div><div style="font-size:14px;color:#5b6475;">Реальная база slaider.md, только чтение</div></div></div>
+  <ul class="feature-list"><li><span class="mark">✓</span><span class="bt"><b>Каталог настоящий.</b> Раз в прогон синхронизации backend читает товары, цены и фото напрямую из базы магазина.</span></li><li><span class="mark">✓</span><span class="bt"><b>Аккаунты, корзина, заказы</b> — отдельная система внутри backend: свой JWT-логин, своя база заказов, email-уведомления.</span></li><li><span class="mark">✓</span><span class="bt"><b>Оплата только при получении</b> — наличными или картой курьеру/на кассе. Онлайн-оплаты нет и не планируется.</span></li></ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">02 · Каталог</p>
+  <h2 class="title">Главный экран — каталог</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">13 категорий покрывают весь ассортимент сайта — от телефонов и комплектующих до видеонаблюдения и офисной техники.</p>
+      <ul class="feature-list"><li><span class="mark">1</span><span class="bt">Поиск товаров по названию прямо на экране каталога.</span></li><li><span class="mark">2</span><span class="bt">Категория ведёт на список товаров; счётчик количества виден сразу.</span></li><li><span class="mark">3</span><span class="bt">Данные из Room-кэша — каталог листается даже без сети.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="01_catalog.png" alt="Главный экран каталога">
+        <figcaption>Главный экран · 13 категорий</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">03 · Список товаров</p>
+  <h2 class="title">Фильтры, подкатегории и сортировка</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">Внутри широких категорий (например, «Комплектующие» — 1141 товар) список умеет сужаться в несколько слоёв.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt"><b>Подкатегория</b> — чипы вида «Видеокарта» / «Мониторы», если в категории больше одного типа товара.</span></li><li><span class="mark">●</span><span class="bt"><b>Бренд</b> — отдельный ряд чипов, определяется по названию товара.</span></li><li><span class="mark">●</span><span class="bt"><b>Цена и объём/ёмкость</b> — ползунки-диапазоны.</span></li><li><span class="mark">●</span><span class="bt"><b>Сортировка</b> по цене.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="02_productlist.png" alt="Список товаров с фильтрами">
+        <figcaption>«Телефоны и планшеты» · 28 товаров</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">04 · Товар</p>
+  <h2 class="title">Карточка товара</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">Фото, цена и наличие — настоящие, с живого сайта. Если цены или фото нет, приложение честно покажет «Цена по запросу» или заглушку.</p>
+      <ul class="feature-list"><li><span class="mark">♡</span><span class="bt"><b>Сердечко</b> — добавить в «Отложенные товары», видно даже без входа.</span></li><li><span class="mark">+</span><span class="bt"><b>Выбор количества</b> и «Добавить в корзину» — без аккаунта.</span></li><li><span class="mark">↔</span><span class="bt"><b>Похожие товары</b> — лента под описанием.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="03_product.png" alt="Карточка товара">
+        <figcaption>Карточка товара с похожими товарами</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">05 · Корзина</p>
+  <h2 class="title">Корзина — работает и без аккаунта</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">Для гостя корзина — локальное хранилище на телефоне; после входа она синхронизируется с backend.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Гость добавляет товары — остаются на телефоне (Room), сеть не нужна.</span></li><li><span class="mark">●</span><span class="bt">При входе локальная корзина сливается с серверной, без дублирования.</span></li><li><span class="mark">●</span><span class="bt">После выхода корзина на телефоне снова пустеет.</span></li><li><span class="mark">●</span><span class="bt">Бейдж с количеством — на иконке «Корзина» в нижней навигации.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="04b_cart_filled.png" alt="Корзина с товаром">
+        <figcaption>Корзина с товаром · бейдж «1»</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">06 · Аккаунт</p>
+  <h2 class="title">Личный кабинет</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">Собственные аккаунты приложения (не логины CS-Cart) — email + пароль, JWT-токен на 30 дней.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Регистрация и вход, профиль редактируется на экране аккаунта.</span></li><li><span class="mark">●</span><span class="bt"><b>Отложенные товары</b> — привязаны к аккаунту, а не к телефону.</span></li><li><span class="mark">●</span><span class="bt"><b>История заказов</b> — список и детали каждого заказа.</span></li><li><span class="mark">●</span><span class="bt">«Удалить аккаунт» — деактивация, сразу отзывает токен.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="05_account.png" alt="Экран аккаунта">
+        <figcaption>Вкладка «Аккаунт» без входа</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">07 · Прошлые покупки</p>
+  <h2 class="title">История заказов</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">Список всех заказов аккаунта — прямой запрос к backend, виден с любого устройства после входа.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Карточка: номер заказа, дата, состав, сумма и статус.</span></li><li><span class="mark">●</span><span class="bt"><b>Статус меняет только магазин</b> из админ-панели — клиент только видит.</span></li><li><span class="mark">●</span><span class="bt">«Подробнее» — доставка, оплата, адрес, список позиций.</span></li><li><span class="mark">●</span><span class="bt">Товар в заказе «заморожен» на момент покупки.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="05b_orderhistory.png" alt="История заказов">
+        <figcaption>Два заказа · разные статусы</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">08 · Оформление заказа</p>
+  <h2 class="title">Оформление заказа требует входа</h2>
+  <p class="lede">Оформить заказ может только залогиненный пользователь — единственное действие, жёстко закрытое экраном входа.</p>
+  <div class="pill-row"><span class="pill">Самовывоз</span><span class="pill">Доставка по Бэлць/Кишинёву</span><span class="pill">Курьер SlaideR</span><span class="pill">Nova Poshta</span><span class="pill">Наличными при получении</span><span class="pill">Картой при получении</span></div>
+  <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Для доставки — необязательное поле адреса плюс галочка «Уточню адрес у оператора».</span></li><li><span class="mark">●</span><span class="bt">Имя и телефон подставляются из профиля.</span></li><li><span class="mark">●</span><span class="bt">Сумму всегда считает backend по текущим ценам — клиент не может её подменить.</span></li></ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">09 · После оформления</p>
+  <h2 class="title">Кто и когда получает письмо</h2>
+  
+  <div class="table-wrap">
+    <table class="data"><thead><tr><th>Событие</th><th>Кому</th><th>Что внутри</th></tr></thead><tbody><tr><td class="k">Заказ создан</td><td>Магазин</td><td>Состав заказа, контакты, адрес, фото товаров</td></tr><tr><td class="k">Заказ создан</td><td>Клиент</td><td>«Заявка принята в обработку», тот же состав</td></tr><tr><td class="k">Статус изменён</td><td>Клиент</td><td>Новый статус (например, «Доставлен») + состав</td></tr><tr><td class="k">Регистрация</td><td>Новый пользователь</td><td>Приветственное письмо</td></tr></tbody></table>
+  </div>
+  <p class="note">Отправка email никогда не блокирует и не ломает запрос: если SMTP не настроен или письмо не ушло, заказ всё равно успешно создаётся.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">10 · Для магазина</p>
+  <h2 class="title">Админ-панели</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">Веб-страницы на самом backend (/admin/*), открываются в обычном браузере, доступ по общему паролю. Вся админка — на русском и румынском, переключатель RU/RO в правом верхнем углу.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt"><b>/admin/orders</b> — поиск по клиенту/телефону/товару, сортировка, смена статуса из таблицы.</span></li><li><span class="mark">●</span><span class="bt"><b>/admin/users</b> — поиск/сортировка, число заказов на клиента, деактивация с отзывом токена.</span></li><li><span class="mark">●</span><span class="bt"><b>/admin/logs</b> — журнал: кто и когда менял статус заказа.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot tall">
+        <img src="orders-ru.png" alt="Админка заказов">
+        <figcaption>/admin/orders · переключатель RU/RO</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">11 · Обслуживание backend</p>
+  <h2 class="title">Система — обслуживание без SSH</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">Отдельная страница /admin/system, за тем же паролем: то, что раньше требовало ручных команд на сервере, теперь делается кнопками в браузере.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt"><b>Пароль администратора</b> — меняется прямо тут.</span></li><li><span class="mark">●</span><span class="bt"><b>Email-настройки</b> — SMTP, адрес магазина, тестовое письмо.</span></li><li><span class="mark">●</span><span class="bt"><b>Синхронизация каталога</b> — одна кнопка, с автобэкапом перед запуском.</span></li><li><span class="mark">●</span><span class="bt"><b>Перезапуск backend</b> — кнопкой, на проде поднимается сам.</span></li><li><span class="mark">●</span><span class="bt"><b>Бэкапы базы</b> — создание, скачивание, удаление.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot tall">
+        <img src="system-ro.png" alt="Страница Система, на румынском">
+        <figcaption>Sistem · на румынском — показывает двуязычность админки</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">12 · Локализация</p>
+  <h2 class="title">Каталог и весь интерфейс — на русском и румынском</h2>
+  <p class="lede">Переключатель языка — на вкладке «Аккаунт», виден даже без входа. Переведён и сам каталог (из реальной базы CS-Cart), и весь статический текст интерфейса.</p>
+  <div class="two-shots">
+    <figure class="shot"><img src="08b_language_toggle.png" alt=""><figcaption>Cont · переключатель языка</figcaption></figure>
+    <figure class="shot"><img src="08c_ro_catalog.png" alt=""><figcaption>Componente · 1141 produse</figcaption></figure>
+  </div>
+  <p class="note">Перевод каталога зависит от того, что реально заполнено в CS-Cart — часть товаров (~56% описаний) ещё не переведена в самой базе магазина, это не ошибка приложения.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">13 · Прод-деплой</p>
+  <h2 class="title">Backend развёрнут на сервере клиента</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">На том же хосте, где работает сайт slaider.md (VestaCP, systemd-сервис, автоперезапуск при падении).</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Доступен по <span class="inline-code">https://slaider.md/app/</span> — путь на существующем домене, не отдельный поддомен.</span></li><li><span class="mark">●</span><span class="bt">Только HTTPS — и API, и админ-панель требуют шифрованного соединения.</span></li><li><span class="mark">●</span><span class="bt">Два варианта сборки — dev (локальный backend по Wi-Fi) и prod (боевой slaider.md), ставятся на телефон одновременно.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="06_admin_orders.png" alt="Админ-панель">
+        <figcaption>Админ-панель заказов</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">14 · Установка</p>
+  <h2 class="title">Установка APK на телефон</h2>
+  <p class="lede">Prod-сборка ходит в боевой backend на slaider.md. Файл не из Play Store (публикация туда не планируется), поэтому Android предупредит об установке из внешнего источника — это ожидаемо.</p>
+  <ol class="steps"><li><span class="bt">Откройте файл APK на самом телефоне.</span></li><li><span class="bt">Подтвердите скачивание — Android покажет стандартное предупреждение про .apk не из магазина.</span></li><li><span class="bt">Разрешите <b>«Установку неизвестных приложений»</b> для источника файла.</span></li><li><span class="bt">Подтвердите установку — приложение появится как <b>Slaider</b> (md.slaider.app).</span></li></ol>
+  <p class="note">Нужен Android 8.0 (API 26) или новее. Размер файла — около 18–19 МБ.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">15 · Итог</p>
+  <h2 class="title">Что уже готово, что дальше</h2>
+  <div class="table-wrap">
+    <table class="data"><tbody><tr><td class="k">Каталог из реальной базы магазина</td><td><span class="status-badge live">● готово</span></td></tr><tr><td class="k">Аккаунты, профиль, отложенные товары</td><td><span class="status-badge live">● готово</span></td></tr><tr><td class="k">Корзина локально + синхронизация с аккаунтом</td><td><span class="status-badge live">● готово</span></td></tr><tr><td class="k">Реальный заказ + история заказов</td><td><span class="status-badge live">● готово</span></td></tr><tr><td class="k">Email-уведомления и админ-панели</td><td><span class="status-badge live">● готово</span></td></tr><tr><td class="k">Прод-деплой на сервере клиента (slaider.md)</td><td><span class="status-badge live">● готово</span></td></tr><tr><td class="k">Румынский язык (каталог + весь интерфейс)</td><td><span class="status-badge live">● готово</span></td></tr><tr><td class="k">Автотесты backend и Android (208 тестов)</td><td><span class="status-badge live">● готово</span></td></tr><tr><td class="k">Push-уведомления (FCM)</td><td><span class="status-badge later">◐ только заготовка</span></td></tr><tr><td class="k">Рассрочка, онлайн-оплата, сравнение товаров</td><td><span class="status-badge later">◐ Phase 4 / не запланировано</span></td></tr></tbody></table>
+  </div>
+</section>
+
+<section class="slide closing">
+  <h1>Спасибо</h1>
+  <p>Вопросы и следующие шаги обсуждаем вместе.</p>
+  <div class="footer-note" style="text-align:center;">Slaider.md · внутренний обзор проекта · собрано из работающего backend и приложения на физическом устройстве</div>
+</section>
+</body>
+</html>

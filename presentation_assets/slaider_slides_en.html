@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slaider.md presentation (en)</title>
+<style>
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; }
+body {
+  background:#f5f7fb; color:#171b26;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.5;
+}
+.slide {
+  width:1280px; height:720px;
+  overflow:hidden;
+  position:relative;
+  padding:52px 72px;
+  page-break-after:always;
+  display:flex; flex-direction:column;
+  background:#f5f7fb;
+}
+.slide:last-child { page-break-after:avoid; }
+.kicker {
+  font-family:ui-monospace,"SF Mono","Cascadia Code",Consolas,Menlo,monospace;
+  font-size:13px; letter-spacing:.07em; text-transform:uppercase;
+  color:#2457d6; background:#e8edfd; display:inline-flex; width:fit-content;
+  padding:5px 13px; border-radius:100px; margin-bottom:22px;
+}
+h1.title { font-size:44px; line-height:1.1; letter-spacing:-0.02em; margin:0 0 18px; font-weight:700; }
+h2.title { font-size:34px; line-height:1.15; letter-spacing:-0.01em; margin:0 0 16px; font-weight:700; }
+.lede { font-size:19px; color:#5b6475; max-width:900px; margin:0 0 28px; }
+.lede.narrow { max-width:560px; }
+.status-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+.chip {
+  display:inline-flex; align-items:center; gap:7px; font-size:15px;
+  padding:9px 16px; border-radius:10px; border:1px solid #e1e5ee;
+  background:#fff; font-weight:500;
+}
+.chip.good { color:#1a8f5a; border-color:#bfe8d4; background:#e3f6ec; }
+.chip b { font-weight:700; }
+.body-row { display:flex; gap:48px; align-items:flex-start; flex:1; min-height:0; }
+.body-row.reverse { flex-direction:row-reverse; }
+.col-text { flex:1 1 0; min-width:0; }
+.col-shot { flex:0 0 480px; }
+.shot {
+  border:1px solid #e1e5ee; background:#fff; border-radius:16px; padding:10px;
+  box-shadow:0 1px 2px rgba(23,27,38,.04),0 8px 24px -12px rgba(23,27,38,.12);
+}
+.shot img { width:100%; display:block; border-radius:10px; }
+.shot.tall img { max-height:470px; object-fit:cover; object-position:top; }
+.shot figcaption { font-size:13px; color:#8891a0; padding:10px 4px 2px; text-align:center; }
+ul.feature-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:16px; }
+ul.feature-list li { display:flex; gap:13px; align-items:flex-start; font-size:17px; }
+ul.feature-list li .mark {
+  flex:none; width:24px; height:24px; border-radius:7px; background:#e8edfd; color:#2457d6;
+  display:flex; align-items:center; justify-content:center; font-size:13px; margin-top:2px; font-weight:600;
+}
+ul.feature-list li .bt b { color:#171b26; } ul.feature-list li .bt { color:#5b6475; }
+.pill-row { display:flex; flex-wrap:wrap; gap:9px; margin:0 0 26px; }
+.pill { font-size:14px; font-family:ui-monospace,monospace; padding:6px 13px; border-radius:100px; background:#fff; border:1px solid #e1e5ee; color:#5b6475; }
+table.data { width:100%; border-collapse:collapse; font-size:14px; line-height:1.3; }
+table.data th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:#8891a0; font-weight:600; padding:0 14px 8px; border-bottom:1px solid #e1e5ee; }
+table.data td { padding:7px 14px; border-bottom:1px solid #e1e5ee; color:#5b6475; vertical-align:top; }
+table.data td b, table.data td.k { color:#171b26; font-weight:600; }
+.table-wrap { border:1px solid #e1e5ee; border-radius:14px; overflow:hidden; background:#fff; }
+.note { font-size:15px; color:#5b6475; background:#fff; border:1px solid #e1e5ee; border-left:4px solid #2457d6; padding:14px 18px; border-radius:0 10px 10px 0; margin-top:20px; }
+.status-badge { display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; padding:4px 11px; border-radius:100px; }
+.status-badge.live { background:#e3f6ec; color:#1a8f5a; }
+.status-badge.later { background:#fbf0dc; color:#b5790a; }
+.two-shots { display:flex; gap:28px; }
+.two-shots .shot { flex:1; display:flex; flex-direction:column; height:420px; min-height:0; }
+.two-shots .shot img { flex:1; min-height:0; object-fit:cover; object-position:top; }
+.steps { list-style:none; margin:0; padding:0; counter-reset:step; display:flex; flex-direction:column; gap:18px; max-width:760px; }
+.steps li { display:flex; gap:16px; align-items:flex-start; font-size:18px; }
+.steps li::before {
+  counter-increment:step; content:counter(step); flex:none; width:28px; height:28px; border-radius:50%;
+  background:#e8edfd; color:#2457d6; font-family:ui-monospace,monospace; font-size:14px; font-weight:700;
+  display:flex; align-items:center; justify-content:center; margin-top:1px;
+}
+.steps li .bt { color:#5b6475; } .steps li .bt b { color:#171b26; }
+.inline-code { font-family:ui-monospace,monospace; font-size:.92em; background:#e8edfd; color:#2457d6; padding:1px 7px; border-radius:5px; }
+.closing { align-items:center; justify-content:center; text-align:center; }
+.closing h1 { font-size:52px; margin-bottom:16px; }
+.closing p { font-size:18px; color:#5b6475; max-width:640px; }
+.footer-note { position:absolute; bottom:28px; left:72px; right:72px; font-size:13px; color:#8891a0; }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <div style="padding-top:40px;">
+    <span class="kicker">PROJECT OVERVIEW · DECEMBER 2026</span>
+    <h1 class="title">Slaider.md — a mobile app for an electronics store</h1>
+    <p class="lede">An Android app built with Kotlin/Jetpack Compose, backed by its own FastAPI server that syncs the catalog directly from the CS-Cart database.</p>
+    <div class="status-row"><span class="chip good">Production: <b>slaider.md/app/</b></span><span class="chip ">Catalog: <b>13 categories · 2,595 products</b></span><span class="chip ">Languages: <b>RU / RO</b></span><span class="chip "><b>208</b> automated tests</span></div>
+  </div>
+  <div class="footer-note">Slaider.md · internal project overview</div>
+</section>
+
+<section class="slide">
+  <p class="kicker">01 · Overview</p>
+  <h2 class="title">What the system is made of</h2>
+  <p class="lede">The app never talks to CS-Cart directly — a dedicated backend sits in between, holding its own copy of the catalog and all account/order logic.</p>
+  <div style="display:flex;gap:0;margin:8px 0 32px;"><div style="background:#fff;border:1px solid #e1e5ee;border-radius:12px;padding:18px 20px;flex:1;"><div style="font-weight:600;font-size:17px;margin-bottom:5px;">Android app</div><div style="font-size:14px;color:#5b6475;">Kotlin + Compose, offline cache</div></div><div style="display:flex;align-items:center;justify-content:center;padding:0 14px;color:#8891a0;font-family:monospace;font-size:22px;">⇄</div><div style="background:#fff;border:1px solid #e1e5ee;border-radius:12px;padding:18px 20px;flex:1;"><div style="font-weight:600;font-size:17px;margin-bottom:5px;">Backend (FastAPI)</div><div style="font-size:14px;color:#5b6475;">Its own accounts, cart, orders, email</div></div><div style="display:flex;align-items:center;justify-content:center;padding:0 14px;color:#8891a0;font-family:monospace;font-size:22px;">⇄</div><div style="background:#fff;border:1px solid #e1e5ee;border-radius:12px;padding:18px 20px;flex:1;"><div style="font-weight:600;font-size:17px;margin-bottom:5px;">CS-Cart MySQL</div><div style="font-size:14px;color:#5b6475;">The real slaider.md database, read-only</div></div></div>
+  <ul class="feature-list"><li><span class="mark">✓</span><span class="bt"><b>The catalog is real.</b> On every sync run, the backend reads products, prices and photos directly from the store's database.</span></li><li><span class="mark">✓</span><span class="bt"><b>Accounts, cart and orders</b> are a separate system inside the backend: its own JWT login, its own order database, its own email notifications.</span></li><li><span class="mark">✓</span><span class="bt"><b>Payment on delivery only</b> — cash or card to the courier/at pickup. No online payment exists or is planned.</span></li></ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">02 · Catalog</p>
+  <h2 class="title">Home screen — the catalog</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">13 categories cover the whole range of the store — from phones and components to video surveillance and office equipment.</p>
+      <ul class="feature-list"><li><span class="mark">1</span><span class="bt">Search by product name right on the catalog screen.</span></li><li><span class="mark">2</span><span class="bt">Each category opens its product list; the item count is visible right away.</span></li><li><span class="mark">3</span><span class="bt">Data comes from a Room cache — the catalog can be browsed offline.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="01_catalog.png" alt="Catalog home screen">
+        <figcaption>Home screen · 13 categories</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">03 · Product list</p>
+  <h2 class="title">Filters, subcategories, and sorting</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">Inside broad categories (e.g. "Components" — 1,141 products), the list can be narrowed down in several layers.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt"><b>Subcategory</b> — chips like "Graphics card" / "Monitors", shown when a category holds more than one product type.</span></li><li><span class="mark">●</span><span class="bt"><b>Brand</b> — a separate row of chips, derived from the product name.</span></li><li><span class="mark">●</span><span class="bt"><b>Price and volume/capacity</b> — range sliders.</span></li><li><span class="mark">●</span><span class="bt"><b>Sort</b> by price.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="02_productlist.png" alt="Product list with filters">
+        <figcaption>"Phones & tablets" · 28 products</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">04 · Product</p>
+  <h2 class="title">Product page</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">Photo, price and availability are real, pulled from the live site. If a price or photo is missing, the app honestly shows "Price on request" or a neutral placeholder.</p>
+      <ul class="feature-list"><li><span class="mark">♡</span><span class="bt"><b>Heart icon</b> — add to "Wishlist", visible even when logged out.</span></li><li><span class="mark">+</span><span class="bt"><b>Quantity picker</b> and "Add to cart" — work without an account.</span></li><li><span class="mark">↔</span><span class="bt"><b>Related products</b> — a strip under the description.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="03_product.png" alt="Product page">
+        <figcaption>Product page with related items</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">05 · Cart</p>
+  <h2 class="title">Cart — works without an account too</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">For a guest, the cart is local storage on the phone; after logging in, it syncs with the backend.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">A guest adds items — they stay on the phone (Room), no network needed.</span></li><li><span class="mark">●</span><span class="bt">On login, the local cart merges with the server one, without duplicating quantities.</span></li><li><span class="mark">●</span><span class="bt">After logging out, the phone's cart empties again.</span></li><li><span class="mark">●</span><span class="bt">A badge with the item count — on the "Cart" icon in the bottom navigation.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="04b_cart_filled.png" alt="Cart with an item">
+        <figcaption>Cart with an item · "1" badge</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">06 · Account</p>
+  <h2 class="title">Personal account</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">The app's own accounts (not CS-Cart logins) — email + password, a JWT token valid for 30 days.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Registration and login; the profile is edited right on the account screen.</span></li><li><span class="mark">●</span><span class="bt"><b>Wishlist</b> — tied to the account, not the phone.</span></li><li><span class="mark">●</span><span class="bt"><b>Order history</b> — a list plus details for every order.</span></li><li><span class="mark">●</span><span class="bt">"Delete account" — self-service deactivation, revokes the current token immediately.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="05_account.png" alt="Account screen">
+        <figcaption>The "Account" tab, logged out</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">07 · Past purchases</p>
+  <h2 class="title">Order history</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">A list of all of the account's orders — a direct request to the backend, visible from any device after logging in.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Each card: order number, date, contents, total, and status.</span></li><li><span class="mark">●</span><span class="bt"><b>Only the store can change the status</b>, from the admin panel — the customer only sees it.</span></li><li><span class="mark">●</span><span class="bt">"Details" opens delivery, payment, address, and the full item list.</span></li><li><span class="mark">●</span><span class="bt">The order's items are "frozen" at purchase time.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="05b_orderhistory.png" alt="Order history">
+        <figcaption>Two orders · different statuses</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">08 · Checkout</p>
+  <h2 class="title">Checkout requires logging in</h2>
+  <p class="lede">Only a logged-in user can place an order — the one action strictly gated behind the login screen.</p>
+  <div class="pill-row"><span class="pill">In-store pickup</span><span class="pill">Delivery in Bălți/Chișinău</span><span class="pill">SlaideR courier</span><span class="pill">Nova Poshta</span><span class="pill">Cash on delivery</span><span class="pill">Card on delivery</span></div>
+  <ul class="feature-list"><li><span class="mark">●</span><span class="bt">For delivery — an optional address field, plus an "I'll confirm the address by phone" checkbox.</span></li><li><span class="mark">●</span><span class="bt">Name and phone are pre-filled from the profile.</span></li><li><span class="mark">●</span><span class="bt">The total is always computed by the backend from current prices — the customer can't alter it.</span></li></ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">09 · After checkout</p>
+  <h2 class="title">Who gets an email, and when</h2>
+  
+  <div class="table-wrap">
+    <table class="data"><thead><tr><th>Event</th><th>Recipient</th><th>Contents</th></tr></thead><tbody><tr><td class="k">Order created</td><td>Store</td><td>Order contents, contact info, address, photos</td></tr><tr><td class="k">Order created</td><td>Customer</td><td>"Your request has been received", same contents</td></tr><tr><td class="k">Status changed</td><td>Customer</td><td>The new status (e.g. "Delivered") + order contents</td></tr><tr><td class="k">Registration</td><td>New user</td><td>Welcome email</td></tr></tbody></table>
+  </div>
+  <p class="note">Sending email never blocks or breaks the request: if SMTP isn't configured or the email fails to send, the order is still created successfully.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">10 · For the store</p>
+  <h2 class="title">Admin panels</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">Web pages on the backend itself (/admin/*), opened in a regular browser, gated by a shared password. The whole admin area is bilingual — a RU/RO switch sits in the top-right corner.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt"><b>/admin/orders</b> — search by customer/phone/product, sortable, change status right from the table.</span></li><li><span class="mark">●</span><span class="bt"><b>/admin/users</b> — search/sort, order count per customer, deactivation with instant token revocation.</span></li><li><span class="mark">●</span><span class="bt"><b>/admin/logs</b> — a log of who changed an order's status and when.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot tall">
+        <img src="orders-ru.png" alt="Orders admin panel">
+        <figcaption>/admin/orders · the RU/RO switch</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">11 · Backend maintenance</p>
+  <h2 class="title">System — backend maintenance without SSH</h2>
+  <div class="body-row reverse">
+    <div class="col-text">
+      <p class="lede narrow">A dedicated /admin/system page, behind the same password: what used to require manual commands on the server is now done with buttons in a browser.</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt"><b>Admin password</b> — changed right here.</span></li><li><span class="mark">●</span><span class="bt"><b>Email settings</b> — SMTP, store address, a test-email button.</span></li><li><span class="mark">●</span><span class="bt"><b>Catalog sync</b> — one button, with an automatic backup before it runs.</span></li><li><span class="mark">●</span><span class="bt"><b>Restarting the backend</b> — one button; in production it comes back up on its own.</span></li><li><span class="mark">●</span><span class="bt"><b>Database backups</b> — create, download, delete.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot tall">
+        <img src="system-ro.png" alt="System page, in Romanian">
+        <figcaption>System page · in Romanian — showing it's bilingual too</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">12 · Localization</p>
+  <h2 class="title">Catalog and the whole interface — in Russian and Romanian</h2>
+  <p class="lede">The language switch lives on the "Account" tab, visible even when logged out. Both the catalog itself (from the real CS-Cart database) and all static interface text are translated.</p>
+  <div class="two-shots">
+    <figure class="shot"><img src="08b_language_toggle.png" alt=""><figcaption>Account · the language switch</figcaption></figure>
+    <figure class="shot"><img src="08c_ro_catalog.png" alt=""><figcaption>Components · 1,141 products</figcaption></figure>
+  </div>
+  <p class="note">Catalog translation depends on what's actually filled in on the CS-Cart side — some products (~56% of descriptions) aren't translated yet in the store's own database; that's not an app bug.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">13 · Production deployment</p>
+  <h2 class="title">The backend runs on the client's server</h2>
+  <div class="body-row">
+    <div class="col-text">
+      <p class="lede narrow">On the same host that runs the slaider.md website (VestaCP, a systemd service, auto-restart on crash).</p>
+      <ul class="feature-list"><li><span class="mark">●</span><span class="bt">Reachable at <span class="inline-code">https://slaider.md/app/</span> — a path on the existing domain, not a separate subdomain.</span></li><li><span class="mark">●</span><span class="bt">HTTPS only — both the API and the admin panel require an encrypted connection.</span></li><li><span class="mark">●</span><span class="bt">Two app builds — dev (local backend over Wi-Fi) and prod (the live slaider.md) — install side by side.</span></li></ul>
+    </div>
+    <div class="col-shot">
+      <figure class="shot">
+        <img src="06_admin_orders.png" alt="Admin panel">
+        <figcaption>Orders admin panel</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">14 · Installation</p>
+  <h2 class="title">Installing the APK on a phone</h2>
+  <p class="lede">The prod build talks to the live backend at slaider.md. The file isn't from the Play Store (publishing there isn't planned), so Android will warn about installing from an external source — that's expected.</p>
+  <ol class="steps"><li><span class="bt">Open the APK file right on the phone.</span></li><li><span class="bt">Confirm the download — Android shows its standard warning for a .apk from outside the store.</span></li><li><span class="bt">Allow <b>"Install unknown apps"</b> for the file's source.</span></li><li><span class="bt">Confirm the install — the app appears as <b>Slaider</b> (md.slaider.app).</span></li></ol>
+  <p class="note">Requires Android 8.0 (API 26) or newer. File size — about 18–19 MB.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">15 · Summary</p>
+  <h2 class="title">What's already done, what's next</h2>
+  <div class="table-wrap">
+    <table class="data"><tbody><tr><td class="k">Catalog from the store's real database</td><td><span class="status-badge live">● done</span></td></tr><tr><td class="k">Accounts, profile, wishlist</td><td><span class="status-badge live">● done</span></td></tr><tr><td class="k">Local cart + account sync</td><td><span class="status-badge live">● done</span></td></tr><tr><td class="k">Real orders + order history</td><td><span class="status-badge live">● done</span></td></tr><tr><td class="k">Email notifications and admin panels</td><td><span class="status-badge live">● done</span></td></tr><tr><td class="k">Production deployment on the client's server</td><td><span class="status-badge live">● done</span></td></tr><tr><td class="k">Romanian language (catalog + interface)</td><td><span class="status-badge live">● done</span></td></tr><tr><td class="k">Backend & Android automated tests (208 tests)</td><td><span class="status-badge live">● done</span></td></tr><tr><td class="k">Push notifications (FCM)</td><td><span class="status-badge later">◐ scaffolding only</span></td></tr><tr><td class="k">Installments, online payment, product comparison</td><td><span class="status-badge later">◐ Phase 4 / not planned</span></td></tr></tbody></table>
+  </div>
+</section>
+
+<section class="slide closing">
+  <h1>Thank you</h1>
+  <p>Questions and next steps — happy to discuss together.</p>
+  <div class="footer-note" style="text-align:center;">Slaider.md · internal project overview · put together from the working backend and app, tested on a physical device</div>
+</section>
+</body>
+</html>
