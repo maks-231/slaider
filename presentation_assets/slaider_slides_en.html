@@ -81,6 +81,14 @@ table.data td b, table.data td.k { color:#171b26; font-weight:600; }
 }
 .steps li .bt { color:#5b6475; } .steps li .bt b { color:#171b26; }
 .inline-code { font-family:ui-monospace,monospace; font-size:.92em; background:#e8edfd; color:#2457d6; padding:1px 7px; border-radius:5px; }
+.download-cta {
+  display:inline-flex; align-items:center; gap:10px;
+  background:#2457d6; color:#fff; font-weight:600; font-size:16px;
+  padding:13px 22px; border-radius:11px; text-decoration:none;
+  box-shadow:0 1px 2px rgba(23,27,38,.04),0 8px 24px -12px rgba(23,27,38,.12);
+  margin:22px 0 4px;
+}
+.download-cta .meta { font-weight:500; opacity:.85; font-size:13.5px; }
 .closing { align-items:center; justify-content:center; text-align:center; }
 .closing h1 { font-size:52px; margin-bottom:16px; }
 .closing p { font-size:18px; color:#5b6475; max-width:640px; }
@@ -293,6 +301,7 @@ table.data td b, table.data td.k { color:#171b26; font-weight:600; }
   <p class="kicker">14 · Installation</p>
   <h2 class="title">Installing the APK on a phone</h2>
   <p class="lede">The prod build talks to the live backend at slaider.md. The file isn't from the Play Store (publishing there isn't planned), so Android will warn about installing from an external source — that's expected.</p>
+  <p><a class="download-cta" href="https://drive.google.com/drive/folders/1zmwfO96Hd_x5drQcgg_F62jg9vbjITcV?usp=sharing">⭳ Download APK <span class="meta">Google Drive</span></a></p>
   <ol class="steps"><li><span class="bt">Open the APK file right on the phone.</span></li><li><span class="bt">Confirm the download — Android shows its standard warning for a .apk from outside the store.</span></li><li><span class="bt">Allow <b>"Install unknown apps"</b> for the file's source.</span></li><li><span class="bt">Confirm the install — the app appears as <b>Slaider</b> (md.slaider.app).</span></li></ol>
   <p class="note">Requires Android 8.0 (API 26) or newer. File size — about 18–19 MB.</p>
 </section>
