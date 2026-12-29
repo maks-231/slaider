@@ -20,7 +20,7 @@ tags: [log]
 ## Email-уведомления о заказе
 
 - `backend/app/notifications.py` — HTML+plain письмо (`multipart/alternative`), отправка через Gmail SMTP
-- Получатель — `maks.skinhead@gmail.com`, через `STORE_NOTIFICATION_EMAIL`
+- Получатель — личный email владельца, через `STORE_NOTIFICATION_EMAIL` (значение в `backend/.env`, не в коде)
 - Реальная заминка: Gmail app password требует включённой 2FA — без неё страница "Пароли приложений" выдаёт "Эта настройка недоступна для вашего аккаунта", что выглядит как баг, но это ожидаемое поведение Google
 - Второй нюанс: Google показывает app password с пробелами ("xxxx xxxx xxxx xxxx") — `config.py` чистит пробелы перед использованием, иначе логин не проходит
 - Проверено сквозным тестом через curl (регистрация → заказ → письмо, без ошибок в логе)
